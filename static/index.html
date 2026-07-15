@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CareVision — 실시간 모니터링</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface-2: #243044;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #e8edf4;
+      --text-muted: #8b9cb3;
+      --accent: #3b82f6;
+      --accent-glow: rgba(59, 130, 246, 0.35);
+      --danger: #ef4444;
+      --danger-glow: rgba(239, 68, 68, 0.45);
+      --success: #22c55e;
+      --radius: 16px;
+      --shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      transition: background-color 0.15s ease;
+    }
+
+    body.alert-active {
+      background-color: var(--danger) !important;
+    }
+
+    .app {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1.25rem 2.5rem;
+      gap: 1.5rem;
+    }
+
+    /* ── Header ── */
+    .header {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #6366f1);
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .brand h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .status-bar {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .badge.connected .dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .badge.disconnected .dot { background: var(--danger); }
+    .badge.active .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+    /* ── Main panel ── */
+    .panel {
+      width: 100%;
+      max-width: 960px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .video-wrap {
+      position: relative;
+      background: #000;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform: scaleX(-1); /* 거울 모드 */
+    }
+
+    /* 비디오 위에 겹치는 투명 포즈 오버레이 */
+    #poseCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      transform: scaleX(-1); /* 비디오와 동일한 거울 모드 */
+    }
+
+    #captureCanvas {
+      display: none;
+    }
+
+    .placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 2;
+      transition: opacity 0.3s ease;
+    }
+
+    .placeholder.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .placeholder svg {
+      width: 48px;
+      height: 48px;
+      opacity: 0.5;
+    }
+
+    /* ── Danger overlay ── */
+    .danger-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 100;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .danger-overlay.visible {
+      opacity: 1;
+    }
+
+    .danger-text {
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #fff;
+      text-shadow:
+        0 0 24px rgba(0, 0, 0, 0.6),
+        0 0 48px var(--danger-glow);
+      animation: pulse 0.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to   { transform: scale(1.04); }
+    }
+
+    /* ── Controls ── */
+    .controls {
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .meta {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .meta strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      padding: 0.65rem 1.25rem;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #6366f1);
+      color: #fff;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 6px 24px var(--accent-glow);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-danger {
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    /* ── 동영상 분석 패널 ── */
+    .analyze-panel {
+      width: 100%;
+      max-width: 960px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.25rem 1.5rem;
+    }
+
+    .analyze-panel h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+
+    .analyze-panel .hint {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .analyze-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .file-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+      background: var(--surface-2);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      cursor: pointer;
+      max-width: 100%;
+    }
+
+    .file-label:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .file-label input {
+      display: none;
+    }
+
+    .file-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 280px;
+    }
+
+    .analyze-result {
+      margin-top: 1rem;
+      padding: 1rem 1.1rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      display: none;
+    }
+
+    .analyze-result.visible {
+      display: block;
+    }
+
+    .analyze-result.fall {
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    .analyze-result.safe {
+      border-color: rgba(34, 197, 94, 0.35);
+      background: rgba(34, 197, 94, 0.1);
+    }
+
+    .analyze-result .verdict {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-bottom: 0.5rem;
+    }
+
+    .analyze-result .time-banner {
+      margin: 0.75rem 0 1rem;
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.25);
+      font-size: 0.95rem;
+      line-height: 1.55;
+    }
+
+    .analyze-result .time-banner .time-main {
+      display: block;
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-top: 0.2rem;
+    }
+
+    .analyze-result .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.5rem 1rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .analyze-result .detail-grid strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .analyze-status {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 0.75rem;
+      display: none;
+    }
+
+    .analyze-status.visible {
+      display: block;
+    }
+
+    .footer-note {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+      max-width: 560px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">👁</div>
+        <div>
+          <h1>CareVision</h1>
+          <p>실시간 낙상 감지 (급하강 + 바닥자세 + 무동작)</p>
+        </div>
+      </div>
+      <div class="status-bar">
+        <span class="badge disconnected" id="wsBadge">
+          <span class="dot"></span>
+          <span id="wsLabel">서버 연결 끊김</span>
+        </span>
+        <span class="badge" id="camBadge">
+          <span class="dot"></span>
+          <span id="camLabel">카메라 대기</span>
+        </span>
+        <span class="badge" id="micBadge">
+          <span class="dot"></span>
+          <span id="micLabel">마이크 대기</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="panel">
+      <div class="video-wrap">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="poseCanvas" aria-hidden="true"></canvas>
+        <canvas id="captureCanvas"></canvas>
+
+        <div class="placeholder" id="placeholder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+          </svg>
+          <span>「모니터링 시작」을 눌러 카메라·마이크 권한을 허용하세요</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="meta">
+          전송 주기: <strong>150ms</strong> ·
+          프레임: <strong id="frameCount">0</strong> ·
+          상태: <strong id="poseStatus">대기</strong>
+        </div>
+        <div style="display:flex; gap:0.6rem;">
+          <button class="btn btn-primary" id="startBtn">모니터링 시작</button>
+          <button class="btn btn-danger" id="stopBtn" disabled>중지</button>
+        </div>
+      </div>
+    </main>
+
+    <section class="analyze-panel" aria-labelledby="analyzeTitle">
+      <h2 id="analyzeTitle">동영상 낙상 판정</h2>
+      <p class="hint">
+        낙상 폴더의 mp4 등 영상을 올리면 FallJudge로 분석해 낙상 여부를 알려줍니다.
+        (처리에 수십 초~수 분 걸릴 수 있습니다)
+      </p>
+      <div class="analyze-row">
+        <label class="file-label">
+          <input type="file" id="videoFile" accept="video/mp4,video/avi,video/quicktime,video/x-matroska,video/webm,.mp4,.avi,.mov,.mkv,.webm" />
+          <span>영상 선택</span>
+          <span class="file-name" id="videoFileName">선택된 파일 없음</span>
+        </label>
+        <button class="btn btn-primary" id="analyzeBtn" disabled>낙상 판정 실행</button>
+      </div>
+      <p class="analyze-status" id="analyzeStatus"></p>
+      <div class="analyze-result" id="analyzeResult" role="status"></div>
+    </section>
+
+    <p class="footer-note">
+      낙상 = 엉덩이 급하강 + 바닥·수평 자세 + 무동작 유지.
+      <code>fall_detected</code>가 true이면 1초간 경고가 표시됩니다.
+    </p>
+  </div>
+
+  <!-- 위험 감지 오버레이 -->
+  <div class="danger-overlay" id="dangerOverlay" role="alert" aria-live="assertive">
+    <span class="danger-text">위험 감지! (낙상)</span>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const WS_URL = "ws://localhost:8000/ws";
+      const CAPTURE_INTERVAL_MS = 150;
+      const ALERT_DURATION_MS = 1500;
+      const JPEG_QUALITY = 0.7;
+
+      // YOLOv8-Pose COCO 17 키포인트 스켈레톤 연결 (0-indexed)
+      const SKELETON_CONNECTIONS = [
+        [0, 1], [0, 2], [1, 3], [2, 4],
+        [5, 6],
+        [5, 7], [7, 9],
+        [6, 8], [8, 10],
+        [5, 11], [6, 12], [11, 12],
+        [11, 13], [13, 15],
+        [12, 14], [14, 16],
+      ];
+
+      const POSE_DOT_RADIUS = 4;
+      const POSE_DOT_COLOR = "#39ff14";
+      const POSE_LINE_WIDTH = 2;
+      const POSE_LINE_COLOR = "#3b82f6";
+
+      // ── DOM ──
+      const video        = document.getElementById("video");
+      const poseCanvas   = document.getElementById("poseCanvas");
+      const poseCtx      = poseCanvas.getContext("2d");
+      const canvas       = document.getElementById("captureCanvas");
+      const ctx          = canvas.getContext("2d");
+      const placeholder  = document.getElementById("placeholder");
+      const startBtn     = document.getElementById("startBtn");
+      const stopBtn      = document.getElementById("stopBtn");
+      const frameCountEl = document.getElementById("frameCount");
+      const poseStatusEl = document.getElementById("poseStatus");
+      const dangerOverlay = document.getElementById("dangerOverlay");
+      const wsBadge      = document.getElementById("wsBadge");
+      const wsLabel      = document.getElementById("wsLabel");
+      const camBadge     = document.getElementById("camBadge");
+      const camLabel     = document.getElementById("camLabel");
+      const micBadge     = document.getElementById("micBadge");
+      const micLabel     = document.getElementById("micLabel");
+
+      // ── State ──
+      let mediaStream   = null;
+      let ws            = null;
+      let captureTimer  = null;
+      let frameCount    = 0;
+      let alertTimeout  = null;
+      let isRunning     = false;
+
+      // ── Badge helpers ──
+      function setBadge(el, labelEl, text, state) {
+        labelEl.textContent = text;
+        el.className = "badge" + (state ? " " + state : "");
+      }
+
+      // ── 포즈 오버레이: object-fit: cover 기준 스케일 계산 ──
+      function resizePoseCanvas() {
+        const wrap = video.parentElement;
+        if (!wrap) return;
+
+        const rect = wrap.getBoundingClientRect();
+        const width = Math.max(1, Math.round(rect.width));
+        const height = Math.max(1, Math.round(rect.height));
+
+        if (poseCanvas.width !== width || poseCanvas.height !== height) {
+          poseCanvas.width = width;
+          poseCanvas.height = height;
+        }
+      }
+
+      function getVideoRenderMetrics(imageWidth, imageHeight) {
+        const canvasWidth = poseCanvas.width;
+        const canvasHeight = poseCanvas.height;
+
+        if (!imageWidth || !imageHeight || !canvasWidth || !canvasHeight) {
+          return null;
+        }
+
+        const sourceAspect = imageWidth / imageHeight;
+        const canvasAspect = canvasWidth / canvasHeight;
+
+        let renderWidth;
+        let renderHeight;
+        let offsetX;
+        let offsetY;
+
+        // CSS object-fit: cover 와 동일한 렌더 영역 계산
+        if (sourceAspect > canvasAspect) {
+          renderHeight = canvasHeight;
+          renderWidth = canvasHeight * sourceAspect;
+          offsetX = (canvasWidth - renderWidth) / 2;
+          offsetY = 0;
+        } else {
+          renderWidth = canvasWidth;
+          renderHeight = canvasWidth / sourceAspect;
+          offsetX = 0;
+          offsetY = (canvasHeight - renderHeight) / 2;
+        }
+
+        return {
+          sourceWidth: imageWidth,
+          sourceHeight: imageHeight,
+          renderWidth,
+          renderHeight,
+          offsetX,
+          offsetY,
+          scaleX: renderWidth / imageWidth,
+          scaleY: renderHeight / imageHeight,
+        };
+      }
+
+      function isValidKeypoint(point) {
+        if (!Array.isArray(point) || point.length < 2) return false;
+        const x = Number(point[0]);
+        const y = Number(point[1]);
+        return Number.isFinite(x) && Number.isFinite(y) && !(x === 0 && y === 0);
+      }
+
+      function scaleKeypoint(point, metrics) {
+        // 원본(비반전) 키포인트를 object-fit: cover 영역에 맞게 스케일.
+        // video·poseCanvas 모두 CSS scaleX(-1)이 동일하게 적용되므로
+        // 같은 (x, y)에 그리면 거울 모드 화면에서 몸과 스켈레톤이 일치함.
+        return {
+          x: point[0] * metrics.scaleX + metrics.offsetX,
+          y: point[1] * metrics.scaleY + metrics.offsetY,
+        };
+      }
+
+      function clearPoseOverlay() {
+        poseCtx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
+      }
+
+      const POSE_COLORS = [
+        { line: "rgba(0, 255, 180, 0.9)", dot: "rgba(0, 255, 180, 1)" },
+        { line: "rgba(255, 200, 60, 0.9)", dot: "rgba(255, 200, 60, 1)" },
+        { line: "rgba(100, 180, 255, 0.9)", dot: "rgba(100, 180, 255, 1)" },
+        { line: "rgba(255, 120, 180, 0.9)", dot: "rgba(255, 120, 180, 1)" },
+        { line: "rgba(180, 140, 255, 0.9)", dot: "rgba(180, 140, 255, 1)" },
+        { line: "rgba(80, 255, 120, 0.9)", dot: "rgba(80, 255, 120, 1)" },
+      ];
+
+      function drawOneSkeleton(keypoints, metrics, colors) {
+        const scaledPoints = keypoints.map((point) => {
+          if (!isValidKeypoint(point)) return null;
+          return scaleKeypoint(point, metrics);
+        });
+
+        poseCtx.strokeStyle = colors.line;
+        poseCtx.lineWidth = POSE_LINE_WIDTH;
+        poseCtx.lineCap = "round";
+
+        for (const [startIndex, endIndex] of SKELETON_CONNECTIONS) {
+          const start = scaledPoints[startIndex];
+          const end = scaledPoints[endIndex];
+          if (!start || !end) continue;
+          poseCtx.beginPath();
+          poseCtx.moveTo(start.x, start.y);
+          poseCtx.lineTo(end.x, end.y);
+          poseCtx.stroke();
+        }
+
+        poseCtx.fillStyle = colors.dot;
+        for (const point of scaledPoints) {
+          if (!point) continue;
+          poseCtx.beginPath();
+          poseCtx.arc(point.x, point.y, POSE_DOT_RADIUS, 0, Math.PI * 2);
+          poseCtx.fill();
+        }
+      }
+
+      function drawPoseSkeleton(keypoints, imageWidth, imageHeight) {
+        resizePoseCanvas();
+        clearPoseOverlay();
+        if (!Array.isArray(keypoints) || keypoints.length === 0) return;
+        const metrics = getVideoRenderMetrics(imageWidth, imageHeight);
+        if (!metrics) return;
+        drawOneSkeleton(keypoints, metrics, POSE_COLORS[0]);
+      }
+
+      function drawPeopleSkeletons(people, imageWidth, imageHeight) {
+        resizePoseCanvas();
+        clearPoseOverlay();
+        if (!Array.isArray(people) || people.length === 0) return;
+        const metrics = getVideoRenderMetrics(imageWidth, imageHeight);
+        if (!metrics) return;
+
+        people.forEach((person, index) => {
+          if (!person || !Array.isArray(person.keypoints)) return;
+          const colors = POSE_COLORS[index % POSE_COLORS.length];
+          drawOneSkeleton(person.keypoints, metrics, colors);
+
+          // ID 라벨 (코 또는 첫 유효 관절)
+          const tip = person.keypoints.find((p) => isValidKeypoint(p));
+          if (!tip) return;
+          const pos = scaleKeypoint(tip, metrics);
+          poseCtx.fillStyle = colors.dot;
+          poseCtx.font = "12px sans-serif";
+          poseCtx.fillText("#" + person.id, pos.x + 8, pos.y - 8);
+        });
+      }
+
+      // ── WebSocket ──
+      function connectWebSocket() {
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+          return;
+        }
+
+        ws = new WebSocket(WS_URL);
+
+        ws.addEventListener("open", () => {
+          setBadge(wsBadge, wsLabel, "서버 연결됨", "connected");
+        });
+
+        ws.addEventListener("message", (event) => {
+          try {
+            const data = JSON.parse(event.data);
+
+            const imgW = Number(data.image_width) || video.videoWidth;
+            const imgH = Number(data.image_height) || video.videoHeight;
+
+            if (Array.isArray(data.people) && data.people.length > 0) {
+              drawPeopleSkeletons(data.people, imgW, imgH);
+            } else if (Array.isArray(data.keypoints)) {
+              drawPoseSkeleton(data.keypoints, imgW, imgH);
+            } else {
+              clearPoseOverlay();
+            }
+
+            if (poseStatusEl) {
+              poseStatusEl.textContent =
+                (data.status || "-") + " · " + (data.pose || "-");
+            }
+
+            if (data.fall_detected === true) {
+              triggerAlert();
+            }
+          } catch {
+            // JSON이 아닌 메시지는 무시
+          }
+        });
+
+        ws.addEventListener("close", () => {
+          setBadge(wsBadge, wsLabel, "서버 연결 끊김", "disconnected");
+          // 모니터링 중이면 자동 재연결 시도
+          if (isRunning) {
+            setTimeout(connectWebSocket, 2000);
+          }
+        });
+
+        ws.addEventListener("error", () => {
+          setBadge(wsBadge, wsLabel, "연결 오류", "disconnected");
+        });
+      }
+
+      function closeWebSocket() {
+        if (ws) {
+          ws.onclose = null; // 자동 재연결 방지
+          ws.close();
+          ws = null;
+        }
+        setBadge(wsBadge, wsLabel, "서버 연결 끊김", "disconnected");
+      }
+
+      // ── 위험 경고 ──
+      function triggerAlert() {
+        document.body.classList.add("alert-active");
+        dangerOverlay.classList.add("visible");
+
+        if (alertTimeout) clearTimeout(alertTimeout);
+
+        alertTimeout = setTimeout(() => {
+          document.body.classList.remove("alert-active");
+          dangerOverlay.classList.remove("visible");
+          alertTimeout = null;
+        }, ALERT_DURATION_MS);
+      }
+
+      // ── 프레임 캡처 & 전송 ──
+      function captureAndSend() {
+        if (!video.videoWidth || !video.videoHeight) return;
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+        // canvas 크기를 비디오 해상도에 맞춤
+        if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+          canvas.width  = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
+
+        // 원본 프레임 그대로 전송 (AI 인식용 — 좌우 반전 없음)
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+        // "data:image/jpeg;base64," 접두사 제거 후 전송
+        const base64 = dataUrl.split(",")[1];
+
+        ws.send(JSON.stringify({ type: "frame", image: base64 }));
+        frameCount++;
+        frameCountEl.textContent = frameCount;
+      }
+
+      // ── 미디어 시작 ──
+      async function startMonitoring() {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              width:  { ideal: 1280 },
+              height: { ideal: 720 },
+              facingMode: "user",
+            },
+            audio: true,
+          });
+
+          video.srcObject = mediaStream;
+          await video.play();
+
+          placeholder.classList.add("hidden");
+          resizePoseCanvas();
+          setBadge(camBadge, camLabel, "카메라 활성", "active");
+          setBadge(micBadge, micLabel, "마이크 활성", "active");
+
+          isRunning = true;
+          startBtn.disabled = true;
+          stopBtn.disabled  = false;
+
+          connectWebSocket();
+          captureTimer = setInterval(captureAndSend, CAPTURE_INTERVAL_MS);
+
+        } catch (err) {
+          console.error("getUserMedia 실패:", err);
+          alert("카메라·마이크 권한이 필요합니다.\n브라우저 설정에서 권한을 허용해 주세요.");
+        }
+      }
+
+      // ── 모니터링 중지 ──
+      function stopMonitoring() {
+        isRunning = false;
+
+        if (captureTimer) {
+          clearInterval(captureTimer);
+          captureTimer = null;
+        }
+
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((track) => track.stop());
+          mediaStream = null;
+        }
+
+        video.srcObject = null;
+        clearPoseOverlay();
+        placeholder.classList.remove("hidden");
+
+        setBadge(camBadge, camLabel, "카메라 대기", "");
+        setBadge(micBadge, micLabel, "마이크 대기", "");
+
+        closeWebSocket();
+
+        startBtn.disabled = false;
+        stopBtn.disabled  = true;
+      }
+
+      // ── 동영상 낙상 판정 ──
+      const videoFileInput = document.getElementById("videoFile");
+      const videoFileName  = document.getElementById("videoFileName");
+      const analyzeBtn     = document.getElementById("analyzeBtn");
+      const analyzeStatus  = document.getElementById("analyzeStatus");
+      const analyzeResult  = document.getElementById("analyzeResult");
+
+      videoFileInput.addEventListener("change", () => {
+        const file = videoFileInput.files && videoFileInput.files[0];
+        videoFileName.textContent = file ? file.name : "선택된 파일 없음";
+        analyzeBtn.disabled = !file;
+        analyzeResult.className = "analyze-result";
+        analyzeResult.innerHTML = "";
+        analyzeStatus.classList.remove("visible");
+      });
+
+      analyzeBtn.addEventListener("click", async () => {
+        const file = videoFileInput.files && videoFileInput.files[0];
+        if (!file) return;
+
+        analyzeBtn.disabled = true;
+        analyzeResult.className = "analyze-result";
+        analyzeResult.innerHTML = "";
+        analyzeStatus.textContent = "분석 중… 영상이 길면 시간이 걸릴 수 있습니다.";
+        analyzeStatus.classList.add("visible");
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+          const response = await fetch("/api/analyze-video", {
+            method: "POST",
+            body: formData,
+          });
+
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(data.detail || "서버 오류");
+          }
+
+          const isFall = data.fall_detected === true;
+          const timeBanner = isFall
+            ? `<div class="time-banner">
+                 <span>영상에서 낙상이 확정된 시각</span>
+                 <span class="time-main">${data.fall_time_label || (data.fall_time_sec + "초")}</span>
+                 ${data.fall_span_label
+                   ? `<div style="margin-top:0.45rem;opacity:0.9;">낙상 구간: <strong>${data.fall_span_label}</strong></div>`
+                   : ""}
+                 ${data.fall_candidate_label
+                   ? `<div style="margin-top:0.25rem;opacity:0.85;font-size:0.85rem;">후보 진입: ${data.fall_candidate_label}</div>`
+                   : ""}
+               </div>`
+            : "";
+
+          analyzeResult.className = "analyze-result visible " + (isFall ? "fall" : "safe");
+          analyzeResult.innerHTML = `
+            <div class="verdict">${isFall ? "낙상으로 판정됨" : "낙상 아님 (정상)"}</div>
+            ${timeBanner}
+            <div class="detail-grid">
+              <div>파일: <strong>${data.filename || file.name}</strong></div>
+              <div>영상 길이: <strong>${data.duration_label || ((data.duration_sec ?? "-") + "초")}</strong></div>
+              <div>분석 프레임: <strong>${data.frames_analyzed ?? "-"}</strong></div>
+              <div>낙상 확정: <strong>${isFall ? (data.fall_time_sec + "초") : "-"}</strong></div>
+              <div>구간 종료: <strong>${isFall && data.fall_end_sec != null ? (data.fall_end_sec + "초") : "-"}</strong></div>
+              <div>마지막 자세: <strong>${data.last_pose || "-"}</strong></div>
+              <div>마지막 상태: <strong>${data.last_status || "-"}</strong></div>
+            </div>
+          `;
+
+          analyzeStatus.textContent = isFall
+            ? `낙상 확정 시각: ${data.fall_time_label || data.fall_time_sec + "초"}`
+            : "영상 전체에서 낙상 확정이 없었습니다.";
+
+          if (isFall) {
+            triggerAlert();
+          }
+        } catch (err) {
+          console.error(err);
+          analyzeStatus.textContent = "분석 실패: " + (err.message || err);
+          analyzeResult.className = "analyze-result";
+          analyzeResult.innerHTML = "";
+        } finally {
+          analyzeBtn.disabled = !(videoFileInput.files && videoFileInput.files[0]);
+        }
+      });
+
+      // ── Events ──
+      startBtn.addEventListener("click", startMonitoring);
+      stopBtn.addEventListener("click", stopMonitoring);
+      window.addEventListener("resize", resizePoseCanvas);
+      window.addEventListener("beforeunload", stopMonitoring);
+    })();
+  </script>
+</body>
+</html>
