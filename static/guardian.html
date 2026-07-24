@@ -1,0 +1,153 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#2f54eb">
+<title>CareVision 보호자</title>
+<style>
+:root{
+  --bg:#eef1f6; --card:#fff; --ink:#101828; --sub:#667085; --line:#e4e7ee;
+  --brand:#2f54eb; --brand-ink:#1d39c4;
+  --ok:#12915c; --danger:#d92d20; --danger-bg:#feeceb;
+  --radius:18px;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px -12px rgba(16,24,40,.14);
+}
+*{box-sizing:border-box}
+body{font-family:'Pretendard',-apple-system,'Segoe UI','Malgun Gothic',sans-serif;
+  background:var(--bg);color:var(--ink);margin:0 auto;max-width:430px;
+  padding-bottom:24px;-webkit-font-smoothing:antialiased}
+.hdr{background:linear-gradient(120deg,#2f54eb,#722ed1);color:#fff;
+  padding:22px 20px 26px;border-radius:0 0 26px 26px}
+.hdr .brand{display:flex;align-items:center;gap:9px;font-size:13px;opacity:.9}
+.hdr .brand .mark{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.18);
+  display:flex;align-items:center;justify-content:center;font-size:13px}
+.hdr .t{font-size:21px;font-weight:800;margin-top:12px;letter-spacing:-.3px}
+.hdr .s{font-size:12.5px;opacity:.85;margin-top:4px;display:flex;align-items:center;gap:6px}
+.hdr .s .dot{width:7px;height:7px;border-radius:50%;background:#9fb0ff}
+.hdr .s.on .dot{background:#5dff9d}
+.status{background:var(--card);margin:-14px 16px 0;border-radius:var(--radius);
+  padding:18px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.status .big{font-size:16.5px;font-weight:800;color:var(--ok);display:flex;gap:8px;align-items:center}
+.status .sub{font-size:12.5px;color:var(--sub);margin-top:5px}
+.mon{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;
+  border-top:1px solid var(--line);font-size:12.5px;color:var(--sub)}
+.mon .ind{width:9px;height:9px;border-radius:50%;background:#c2c8d2}
+.mon.on .ind{background:var(--ok)}
+.rowbtns{display:flex;gap:10px;margin:14px 16px 0}
+.bigbtn{flex:1;padding:14px 0;font-size:14px;border-radius:14px;border:0;font-weight:700;
+  box-shadow:var(--shadow);cursor:pointer;text-align:center}
+#permbtn{background:var(--brand);color:#fff}
+#permbtn.done{background:#eef2ff;color:var(--brand-ink)}
+#installbtn{display:none;background:#fff;color:var(--brand-ink);border:1.5px solid var(--brand)}
+.card{display:none;background:var(--card);margin:16px;border-radius:var(--radius);
+  overflow:hidden;border:1.5px solid var(--danger);box-shadow:var(--shadow)}
+.chead{background:linear-gradient(100deg,#d92d20,#b42318);color:#fff;padding:12px 16px;
+  font-size:14.5px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
+.chead .tm{font-weight:500;font-size:11.5px;opacity:.9}
+.cimg{position:relative;background:#0b1220;aspect-ratio:16/9}
+.cimg img{width:100%;height:100%;object-fit:cover;display:block}
+.hud{position:absolute;left:10px;top:10px;background:rgba(10,15,26,.62);color:#fff;
+  font-size:11px;border-radius:7px;padding:4px 9px;backdrop-filter:blur(4px)}
+.cb{padding:14px 16px}
+.cb .why{font-size:13px;color:#344054;background:#f8fafc;border-radius:10px;padding:10px 12px}
+.cb .why b{color:var(--ink)}
+.priv{font-size:11px;color:#98a2b3;margin:10px 0 0}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;text-align:center;font-size:14px;padding:13px 0;border-radius:12px;
+  border:1.5px solid var(--brand);color:var(--brand-ink);font-weight:700;
+  text-decoration:none;cursor:pointer;background:#fff}
+.btn.red{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.solid{background:var(--brand);color:#fff}
+.small{font-size:11.5px;color:#98a2b3;margin:16px 20px 0;line-height:1.6}
+</style></head><body>
+<div class="hdr">
+  <div class="brand"><span class="mark">◉</span>CareVision 보호자</div>
+  <div class="t" id="loc">어르신 댁</div>
+  <div class="s" id="conn"><span class="dot"></span><span id="conntxt">연결 중…</span></div>
+</div>
+<div class="status">
+  <div class="big" id="stbig">🟢 평온해요</div>
+  <div class="sub" id="stsub">AI가 낙상 위험을 지켜보고 있습니다.</div>
+  <div class="mon" id="mon"><span class="ind"></span><span id="montxt">모니터링 상태 확인 중…</span></div>
+</div>
+<div class="rowbtns">
+  <button class="bigbtn" id="permbtn">🔔 낙상 알림 켜기</button>
+  <button class="bigbtn" id="installbtn">📲 앱 설치</button>
+</div>
+<div class="card" id="card">
+  <div class="chead"><span>🚨 낙상 의심 감지</span><span class="tm" id="ctm"></span></div>
+  <div class="cimg">
+    <img id="ev" alt="감지 순간 화면">
+    <span class="hud" id="hud">감지 순간</span>
+  </div>
+  <div class="cb">
+    <div class="why"><b>판정 근거</b> · <span id="why">급격한 하강 · 바닥 누움 · 무동작 지속</span></div>
+    <p class="priv">🔒 영상은 서버에 보관되지 않습니다 — 감지 순간의 AI 분석 화면만 표시됩니다.</p>
+    <div class="btns">
+      <a class="btn red" href="tel:119">119 신고</a>
+      <a class="btn solid" href="tel:0000000000">전화 걸기</a>
+      <div class="btn" onclick="ack()">괜찮아요</div>
+    </div>
+  </div>
+</div>
+<p class="small">💡 앱이 설치되어 있으면 더 빠르게 확인할 수 있어요. 설치 버튼이 보이지 않으면
+브라우저 메뉴에서 "홈 화면에 추가"를 눌러 주세요.</p>
+<script>
+if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+const $=id=>document.getElementById(id);
+
+/* 앱 설치(PWA) */
+let deferredPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault(); deferredPrompt=e; $("installbtn").style.display="block";
+});
+$("installbtn").onclick=async()=>{
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();
+  const r=await deferredPrompt.userChoice;
+  if(r.outcome==="accepted"){$("installbtn").style.display="none";}
+  deferredPrompt=null;
+};
+window.addEventListener("appinstalled",()=>{$("installbtn").style.display="none";});
+
+/* 알림 권한 */
+$("permbtn").onclick=async()=>{
+  const p=await Notification.requestPermission();
+  if(p==="granted"){$("permbtn").textContent="✅ 알림 켜짐";$("permbtn").classList.add("done");}
+  else $("permbtn").textContent="알림 차단됨 — 브라우저 설정 확인";
+};
+function ack(){ $("card").style.display="none";
+  $("stbig").textContent="🔵 보호자 확인 완료"; $("stbig").style.color="var(--brand-ink)";
+  $("stsub").textContent="계속해서 안전을 지켜보고 있습니다."; }
+
+/* 위치 이름 + 모니터링 상태 */
+fetch("/api/info").then(r=>r.json()).then(i=>{ if(i.location)$("loc").textContent="어르신 댁 · "+i.location; });
+async function pollEngine(){
+  try{
+    const s=await (await fetch("/api/engine/status")).json();
+    $("mon").className="mon "+(s.running?"on":"");
+    $("montxt").textContent=s.running?"모니터링 작동 중":"모니터링이 중지되어 있습니다";
+  }catch(e){}
+}
+setInterval(pollEngine,5000); pollEngine();
+
+/* 실시간 수신 */
+const es=new EventSource("/api/stream");
+es.onopen=()=>{$("conntxt").textContent="실시간 연결됨 · 기기 정상";$("conn").classList.add("on");};
+es.onerror=()=>{$("conntxt").textContent="재연결 중…";$("conn").classList.remove("on");};
+es.onmessage=e=>{
+  const d=JSON.parse(e.data);
+  if(d.type==="frame"){
+    if(d.final && d.final.includes("낙상") && d.img){
+      $("ev").src=d.img;
+      $("hud").textContent=d.final+" · 골반 "+d.hip_pct+"%";
+    }
+  } else if(d.type==="fall"){
+    $("card").style.display="block";
+    $("ctm").textContent="방금 전";
+    $("stbig").textContent="🚨 긴급 — 낙상 의심"; $("stbig").style.color="var(--danger)";
+    $("stsub").textContent="상태를 확인하고 필요 시 아래 버튼으로 연락하세요.";
+    if(Notification.permission==="granted") new Notification("🚨 낙상 의심 감지", {body:"어르신 댁에서 낙상이 의심됩니다. 지금 확인해 주세요.", icon:"/static/icons/icon192.png"});
+    if(navigator.vibrate) navigator.vibrate([300,120,300]);
+  }
+};
+</script></body></html>

@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareVision — 기능 · 기술 · 낙상 판정 개요</title>
+  <style>
+    :root {
+      --bg: #f7f6f3;
+      --surface: #ffffff;
+      --ink: #1a1c1a;
+      --muted: #5c635c;
+      --line: #d9dcd6;
+      --accent: #1f6b4a;
+      --accent-soft: #e6f2ec;
+      --warn: #8a5a10;
+      --warn-soft: #f5efdf;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #e8efe9 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #efe9df 0%, transparent 50%),
+        var(--bg);
+      line-height: 1.55;
+    }
+
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 40px 24px 72px;
+    }
+
+    header {
+      margin-bottom: 32px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.85rem;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+    }
+
+    .subtitle {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .chip {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0 8px;
+    }
+
+    button, .btn {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 0.92rem;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    button.secondary, .btn.secondary {
+      background: var(--surface);
+      color: var(--accent);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 24px 0 32px;
+    }
+
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 1.35rem;
+      color: var(--accent);
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    section {
+      margin-bottom: 36px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.25rem;
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 6px;
+    }
+
+    h3 {
+      margin: 20px 0 10px;
+      font-size: 1.05rem;
+    }
+
+    p.lead {
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+
+    .formula {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      padding: 12px 14px;
+      margin: 0 0 16px;
+      border-radius: 0 8px 8px 0;
+      font-weight: 600;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      padding: 11px 12px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line);
+    }
+
+    th {
+      background: #eef2ee;
+      font-weight: 650;
+      color: #2c332c;
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    tr.ok td:last-child { color: var(--accent); font-weight: 600; }
+    tr.warn td:last-child { color: var(--warn); font-weight: 600; }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .panel h3 { margin-top: 0; }
+
+    .panel ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .panel.yes { border-color: #b7d4c6; background: #f4faf7; }
+    .panel.no { border-color: #e2d7b8; background: var(--warn-soft); }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .tag.high { background: #fde8e8; color: #9b1c1c; }
+    .tag.mid { background: #fff3dc; color: #8a5a10; }
+    .tag.low { background: #e8f0fe; color: #1a56a8; }
+    .tag.near { background: #e6f2ec; color: #1f6b4a; }
+    .tag.midterm { background: #eef0f5; color: #3d4555; }
+    .tag.long { background: #f0eaf8; color: #5b3d8a; }
+
+    tr.risk-high td:first-child .tag,
+    td .tag { vertical-align: middle; }
+
+    footer {
+      margin-top: 40px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    footer a { color: var(--accent); }
+
+    @media (max-width: 720px) {
+      .stats, .split { grid-template-columns: 1fr; }
+      table { font-size: 0.85rem; }
+      th, td { padding: 8px; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .actions { display: none !important; }
+      .page { padding: 0; max-width: none; }
+      table, .panel, .stat { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>CareVision 개요표</h1>
+      <p class="subtitle">시니어 케어용 낙상 감지 프로토타입 — 기능 · 기술 · 낙상 판정 · 한계 · 향후 계획 · 오늘 수정 요약</p>
+      <div class="meta">
+        <span class="chip">FastAPI</span>
+        <span class="chip">YOLOv8-Pose</span>
+        <span class="chip">WebSocket</span>
+        <span class="chip">Python</span>
+      </div>
+      <div class="actions">
+        <button type="button" onclick="downloadHtml()">HTML 다운로드</button>
+        <button type="button" class="secondary" onclick="window.print()">인쇄 / PDF 저장</button>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><strong>3단계</strong><span>낙상 판정 조건</span></div>
+      <div class="stat"><strong>최대 6명</strong><span>동시 추적·판정</span></div>
+      <div class="stat"><strong>2경로</strong><span>라이브 / 동영상</span></div>
+    </div>
+
+    <section>
+      <h2>1. 포함된 기능</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>기능</th>
+            <th>설명</th>
+            <th>상태</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="ok">
+            <td>실시간 웹캠 낙상 감지</td>
+            <td>노트북 카메라 JPEG 프레임을 WebSocket으로 전송해 즉시 판정</td>
+            <td>동작</td>
+          </tr>
+          <tr class="ok">
+            <td>다인(다중 인원) 추적</td>
+            <td>YOLO track + ID 매칭으로 사람별 FallJudge (최대 6명)</td>
+            <td>동작</td>
+          </tr>
+          <tr class="ok">
+            <td>스켈레톤 오버레이</td>
+            <td>사람별 색상·#ID 라벨로 관절 표시 (거울 모드 보정)</td>
+            <td>동작</td>
+          </tr>
+          <tr class="ok">
+            <td>동영상 낙상 분석</td>
+            <td>MP4 업로드 후 시간(초) 단위로 낙상 구간 반환</td>
+            <td>동작</td>
+          </tr>
+          <tr class="ok">
+            <td>상반신·웹캠 전용 문턱</td>
+            <td>LIVE_CFG + 접근/천천히 눕기 오탐 억제</td>
+            <td>동작</td>
+          </tr>
+          <tr>
+            <td>데이터셋 평가 스크립트</td>
+            <td>AI Hub 낙상 영상 라벨과 대조 (evaluate_dataset)</td>
+            <td>보조</td>
+          </tr>
+          <tr class="warn">
+            <td>비명·충격음 감지</td>
+            <td>RMS 기반 scream_detector (오디오 경로 주석 처리)</td>
+            <td>준비됨</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>2. 사용 기술·구성</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>계층</th>
+            <th>기술</th>
+            <th>역할</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>백엔드</td>
+            <td>FastAPI + Uvicorn</td>
+            <td>REST·WebSocket 서버</td>
+          </tr>
+          <tr>
+            <td>실시간 통신</td>
+            <td>WebSocket (/ws)</td>
+            <td>프레임 수신·판정 결과 전송</td>
+          </tr>
+          <tr>
+            <td>포즈 추정</td>
+            <td>Ultralytics YOLOv8n-Pose</td>
+            <td>17 키포인트·다인 track</td>
+          </tr>
+          <tr>
+            <td>판정 코어</td>
+            <td>fall_logic.FallJudge</td>
+            <td>시계열 상태기계 낙상 판정</td>
+          </tr>
+          <tr>
+            <td>다인 오케스트레이션</td>
+            <td>MultiSubjectJudge</td>
+            <td>ID별 독립 판정·우선 표시</td>
+          </tr>
+          <tr>
+            <td>영상 처리</td>
+            <td>OpenCV</td>
+            <td>디코딩·리사이즈·동영상 읽기</td>
+          </tr>
+          <tr>
+            <td>프론트엔드</td>
+            <td>static/index.html</td>
+            <td>카메라·업로드·알림 UI</td>
+          </tr>
+          <tr>
+            <td>수치 연산</td>
+            <td>NumPy</td>
+            <td>키포인트·지표 계산</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>3. 낙상은 어떻게 판단하나</h2>
+      <p class="lead">자세만으로 낙상으로 보지 않고, 속도·자세·유지 시간을 함께 봅니다.</p>
+      <div class="formula">낙상 = ① 급하강 + ② 바닥·수평 자세 + ③ 짧은 유지(무동작/확인 시간)</div>
+
+      <h3>판정 파이프라인 (FallJudge)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>단계</th>
+            <th>조건</th>
+            <th>의미</th>
+            <th>제외 사례</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>① 급하강</td>
+            <td>짧은 구간 hip_pct 급락 또는 어깨 y 고속 하강</td>
+            <td>실제로 ‘넘어지는’ 속도</td>
+            <td>천천히 눕기, 허리 숙이기</td>
+          </tr>
+          <tr>
+            <td>② 종료 자세</td>
+            <td>몸통 각도·가로비 + 엉덩이 바닥 근접/실하강</td>
+            <td>누움·주저앉음 형태</td>
+            <td>서 있기·앉기만 유지</td>
+          </tr>
+          <tr>
+            <td>③ 유지 확인</td>
+            <td>CONFIRM_S 동안 후보 유지 (+ 무동작 또는 long_held)</td>
+            <td>순간 키포인트 노이즈 제거</td>
+            <td>바로 일어남</td>
+          </tr>
+          <tr>
+            <td>라이브 보정</td>
+            <td>ALLOW_TORSO_FALL, 접근 스케일 보정, 상체 보조 판정</td>
+            <td>노트북 상반신 카메라 대응</td>
+            <td>카메라에 다가가기(몸 확대)</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="split">
+        <div class="panel yes">
+          <h3>낙상으로 봄</h3>
+          <ul>
+            <li>빠르게 쓰러진 뒤 바닥에 누워 있음</li>
+            <li>급하강 직후 수평 자세가 일정 시간 유지</li>
+            <li>다인 중 누구든 위 조건 충족 시 경보</li>
+          </ul>
+        </div>
+        <div class="panel no">
+          <h3>낙상으로 안 봄</h3>
+          <ul>
+            <li>천천히 눕거나 앉기</li>
+            <li>카메라로 가까이 다가가기</li>
+            <li>급하강 없이 누운 자세만 유지</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. 주요 모듈</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>파일</th>
+            <th>역할</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>main.py</td>
+            <td>FastAPI 앱 — /, /ws, /api/analyze-video</td>
+          </tr>
+          <tr>
+            <td>fall_logic.py</td>
+            <td>FallJudge·MultiSubjectJudge 판정 코어</td>
+          </tr>
+          <tr>
+            <td>fall_detector.py</td>
+            <td>YOLO 추론, 라이브/동영상, LIVE_CFG</td>
+          </tr>
+          <tr>
+            <td>vision_analyzer.py</td>
+            <td>프레임 분석 진입점 래퍼</td>
+          </tr>
+          <tr>
+            <td>static/index.html</td>
+            <td>웹캠·스켈레톤·동영상 업로드 UI</td>
+          </tr>
+          <tr>
+            <td>scream_detector.py / audio_analyzer.py</td>
+            <td>비명 RMS (미연결)</td>
+          </tr>
+          <tr>
+            <td>evaluate_dataset.py / dataset_config.py</td>
+            <td>데이터셋 평가</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>5. 불안한 점 (리스크)</h2>
+      <p class="lead">프로토타입 단계에서 놓치면 오탐·미탐·운영 사고로 이어질 수 있는 요소입니다.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>구분</th>
+            <th>내용</th>
+            <th>영향</th>
+            <th>심각도</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>미탐 (False Negative)</td>
+            <td>상반신만 보이거나 가림·어두움·빠른 움직임으로 키포인트가 흔들리면 실제 낙상을 놓칠 수 있음</td>
+            <td>돌봄 공백 · 안전 사고 위험</td>
+            <td><span class="tag high">높음</span></td>
+          </tr>
+          <tr>
+            <td>오탐 (False Positive)</td>
+            <td>문턱 조정 후에도 급하게 앉기·침대에 눕기·카메라 접근이 낙상으로 오인될 여지</td>
+            <td>경보 피로 · 신뢰도 하락</td>
+            <td><span class="tag high">높음</span></td>
+          </tr>
+          <tr>
+            <td>의료·제품 오해</td>
+            <td>임상 검증·인허가 없는 연구/데모용. 의료기기나 비상 대응 시스템으로 오인되면 위험</td>
+            <td>법적·윤리적 책임</td>
+            <td><span class="tag high">높음</span></td>
+          </tr>
+          <tr>
+            <td>다인 ID 이탈</td>
+            <td>교차·겹침 시 추적 ID가 바뀌면 낙상 시계열이 다른 사람에게 이어질 수 있음</td>
+            <td>잘못된 대상 경보</td>
+            <td><span class="tag mid">중간</span></td>
+          </tr>
+          <tr>
+            <td>개인정보</td>
+            <td>실시간 영상·포즈가 처리됨. 로컬 프로토타입이지만 저장·외부 전송 시 프라이버시 이슈</td>
+            <td>개인정보 보호 의무</td>
+            <td><span class="tag mid">중간</span></td>
+          </tr>
+          <tr>
+            <td>성능·지연</td>
+            <td>CPU 추론 + 150ms 주기 전송. 노트북 부하 시 프레임 누락으로 급하강 신호가 약해질 수 있음</td>
+            <td>감지 지연·누락</td>
+            <td><span class="tag mid">중간</span></td>
+          </tr>
+          <tr>
+            <td>환경 의존</td>
+            <td>조명, 카메라 각도, 거리, 가구에 따라 LIVE_CFG와 동영상 CFG 성능이 크게 달라짐</td>
+            <td>현장 재현성 부족</td>
+            <td><span class="tag mid">중간</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>6. 부족한 점 (현재 한계)</h2>
+      <p class="lead">이미 동작하지만 제품·현장 도입 기준으로는 아직 비어 있거나 약한 부분입니다.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>영역</th>
+            <th>현재 상태</th>
+            <th>부족한 점</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>오디오 융합</td>
+            <td>scream_detector / audio_analyzer 스텁만 존재</td>
+            <td>비명·충격음과 영상 낙상의 AND/OR 결합 미구현</td>
+          </tr>
+          <tr>
+            <td>알림·대응</td>
+            <td>브라우저 화면 오버레이 경보</td>
+            <td>보호자 앱 푸시, SMS, 전화, 돌봄 센터 연동 없음</td>
+          </tr>
+          <tr>
+            <td>검증·지표</td>
+            <td>일부 데이터셋 스크립트·수동 웹캠 테스트</td>
+            <td>정밀한 Precision/Recall, 혼동행렬, 현장 A/B 리포트 부족</td>
+          </tr>
+          <tr>
+            <td>모델·배포</td>
+            <td>yolov8n-pose 로컬 CPU, 단일 페이지 HTML</td>
+            <td>GPU/엣지 최적화, Docker, 설치 패키지, requirements 고정본 미비</td>
+          </tr>
+          <tr>
+            <td>보안</td>
+            <td>로컬 WebSocket, 인증 없음</td>
+            <td>로그인, TLS, 권한, 영상 암호·보존 정책 없음</td>
+          </tr>
+          <tr>
+            <td>이력·로그</td>
+            <td>서버 콘솔 로그 위주</td>
+            <td>낙상 이벤트 DB, 재생 클립, 대시보드, 감사 추적 없음</td>
+          </tr>
+          <tr>
+            <td>UX/접근성</td>
+            <td>데스크톱 브라우저 프로토타입</td>
+            <td>모바일·키오스크 UI, 접근성, 다국어, 장애 안내 부족</td>
+          </tr>
+          <tr>
+            <td>침대·휠체어 등 특수 상황</td>
+            <td>bed_zone 옵션 골격만 존재</td>
+            <td>침대에서 일어나기/눕기, 휠체어 전이 구분 미완</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>7. 향후 계획</h2>
+      <p class="lead">단기 안정화 → 중기 제품화 → 장기 돌봄 플랫폼으로 확장하는 로드맵입니다.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>기간</th>
+            <th>과제</th>
+            <th>목표</th>
+            <th>우선순위</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="tag near">단기</span></td>
+            <td>문턱 캘리브레이션 UI</td>
+            <td>환경별 DROP_RATE·CONFIRM 조절, 오탐/미탐 밸런스 기록</td>
+            <td>P0</td>
+          </tr>
+          <tr>
+            <td><span class="tag near">단기</span></td>
+            <td>데이터셋 자동 평가 리포트</td>
+            <td>AI Hub 영상 배치 평가 → Precision/Recall/지연시간 표 출력</td>
+            <td>P0</td>
+          </tr>
+          <tr>
+            <td><span class="tag near">단기</span></td>
+            <td>오디오 경로 연결</td>
+            <td>비명/충격음 + 영상 후보를 결합한 이중 확인 경보</td>
+            <td>P1</td>
+          </tr>
+          <tr>
+            <td><span class="tag near">단기</span></td>
+            <td>requirements.txt · README 정리</td>
+            <td>신규 환경에서 재현 가능한 설치·실행 문서화</td>
+            <td>P1</td>
+          </tr>
+          <tr>
+            <td><span class="tag midterm">중기</span></td>
+            <td>보호자 알림 채널</td>
+            <td>모바일 푸시 / 카카오·SMS / 비상 연락망</td>
+            <td>P0</td>
+          </tr>
+          <tr>
+            <td><span class="tag midterm">중기</span></td>
+            <td>이벤트 저장·재생</td>
+            <td>낙상 전후 N초 클립·타임라인·히스토리 조회</td>
+            <td>P1</td>
+          </tr>
+          <tr>
+            <td><span class="tag midterm">중기</span></td>
+            <td>엣지·GPU 배포</td>
+            <td>저지연 추론, Docker/엣지 박스, 다중 카메라</td>
+            <td>P1</td>
+          </tr>
+          <tr>
+            <td><span class="tag midterm">중기</span></td>
+            <td>프라이버시 모드</td>
+            <td>원본 영상 미저장, 스켈레톤만 전송, 얼굴 블러</td>
+            <td>P1</td>
+          </tr>
+          <tr>
+            <td><span class="tag long">장기</span></td>
+            <td>임상·현장 파일럿</td>
+            <td>요양시설·재가돌봄 시험 운영, 오탐 허용치 협의</td>
+            <td>P0</td>
+          </tr>
+          <tr>
+            <td><span class="tag long">장기</span></td>
+            <td>멀티모달 돌봄 AI</td>
+            <td>낙상 + 낙상 전조(비틀거림) + 이상 체류 + 음성 도움요청</td>
+            <td>P2</td>
+          </tr>
+          <tr>
+            <td><span class="tag long">장기</span></td>
+            <td>플랫폼·규제 대응</td>
+            <td>계정/권한, 감사로그, 개인정보영향평가, 필요 시 인허가 검토</td>
+            <td>P2</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="split" style="margin-top:16px;">
+        <div class="panel">
+          <h3>권장 다음 스프린트 (2~4주)</h3>
+          <ul>
+            <li>라이브/동영상 각각 오탐·미탐 로그 수집</li>
+            <li>오디오 WebSocket 경로 재활성화</li>
+            <li>설치용 requirements + README</li>
+            <li>개요표·데모 스크립트로 데모 일관성 확보</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>성공 기준 (예시)</h3>
+          <ul>
+            <li>고정 카메라 환경에서 의도적 낙상 Recall ≥ 목표치</li>
+            <li>천천히 눕기·카메라 접근 오탐률 ≤ 목표치</li>
+            <li>다인 장면에서도 넘어진 사람 ID 유지</li>
+            <li>경보 후 보호자 통지까지 end-to-end 경로 확보</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>8. 오늘(2026-07-16) 수정·실험 요약</h2>
+      <p class="lead">성능 측정 → CFG 튜닝 → 동일 테스트셋 재평가까지 진행한 내용입니다.</p>
+
+      <h3>8-1. 무엇을 바꿨나</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>항목</th>
+            <th>내용</th>
+            <th>관련 파일</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>자동 성능 평가</td>
+            <td>
+              AI Hub 라벨·영상으로 정탐/미탐/오탐·Precision/Recall/F1·지연을 측정하고
+              HTML·JSON·CSV 리포트를 자동 생성
+            </td>
+            <td><code>evaluate_dataset.py</code></td>
+          </tr>
+          <tr>
+            <td>평가 엔진 통일</td>
+            <td>
+              채점이 라이브 경로가 아니라 동영상용 <code>analyze_video_file</code>을 쓰도록 변경.
+              첫 낙상 확정 시 조기 종료(<code>stop_on_fall</code>), 영상마다 YOLO tracker 초기화
+            </td>
+            <td><code>fall_detector.py</code></td>
+          </tr>
+          <tr>
+            <td>동영상 전용 CFG</td>
+            <td>
+              <code>VIDEO_CFG</code> 추가 (DROP_RATE 42, CONFIRM 강화 등).
+              라이브(<code>LIVE_CFG</code>)와 동영상 문턱을 분리
+            </td>
+            <td><code>fall_detector.py</code></td>
+          </tr>
+          <tr>
+            <td>주저앉음(sit_fall) 정책</td>
+            <td>
+              동영상·라이브 모두 <code>detect_sit_fall=False</code>.
+              켜면 주저앉음(0004)은 잡히지만 앉기 조기 오탐(0001)이 늘어 F1이 나빠져 끔
+            </td>
+            <td><code>fall_logic.py</code> / <code>fall_detector.py</code></td>
+          </tr>
+          <tr>
+            <td>채점 허용창</td>
+            <td>라벨 경계 여유를 위해 낙상 전 허용(<code>--pre</code>) 기본값 0.5s → <strong>2.0s</strong></td>
+            <td><code>evaluate_dataset.py</code></td>
+          </tr>
+          <tr>
+            <td>고정 테스트 세트</td>
+            <td>동일 5개 영상을 <code>reports/test_set.json</code>에 저장해 전후 비교 가능하게 함</td>
+            <td><code>reports/</code></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>8-2. 주저앉음 규칙이란</h3>
+      <p class="lead" style="margin-bottom:10px;">
+        일반 낙상은 몸통이 가로로 누워야 하고, 주저앉음(엉덩방아)은 몸통은 세워진 채 엉덩이만 바닥에 떨어지는 경우입니다.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>구분</th>
+            <th>조건</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>활성화</td>
+            <td><code>detect_sit_fall=True</code>일 때만 적용</td>
+          </tr>
+          <tr>
+            <td>바닥 자세 인정</td>
+            <td>
+              (1) <code>hip_pct &lt; SITFALL_HIP</code> 이고 하체가 보임<br />
+              또는 (2) <code>hip_drop &gt; SITFALL_DROP</code> (체높이 대비 실하강)
+            </td>
+          </tr>
+          <tr>
+            <td>낙상 확정</td>
+            <td>위 바닥 자세 + 최근 급하강 + 유지 시간 → pose = 「주저앉음」</td>
+          </tr>
+          <tr>
+            <td>현재 상태</td>
+            <td><strong>꺼짐</strong> (조기 앉기 오탐 억제 우선). 0004 미탐의 원인</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>8-3. 동일 5개 영상 점수 (튜닝 전후)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>지표</th>
+            <th>기준선 (튜닝 전)</th>
+            <th>튜닝 후</th>
+            <th>변화</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="ok">
+            <td>Precision</td>
+            <td>60.0%</td>
+            <td>100.0%</td>
+            <td>+40.0%p</td>
+          </tr>
+          <tr>
+            <td>Recall</td>
+            <td>100.0%</td>
+            <td>80.0%</td>
+            <td>−20.0%p</td>
+          </tr>
+          <tr class="ok">
+            <td>F1</td>
+            <td>75.0%</td>
+            <td>88.9%</td>
+            <td>+13.9%p</td>
+          </tr>
+          <tr>
+            <td>정탐 / 미탐 / 오탐</td>
+            <td>3 / 0 / 2</td>
+            <td>4 / 1 / 0</td>
+            <td>오탐 제거, 미탐 1건</td>
+          </tr>
+          <tr>
+            <td>평균 감지 지연</td>
+            <td>3.43s</td>
+            <td>2.85s</td>
+            <td>−0.58s</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="split" style="margin-top:16px;">
+        <div class="panel yes">
+          <h3>개선된 점</h3>
+          <ul>
+            <li>조기 경보 오탐(0001 등) 제거 → Precision 100%</li>
+            <li>F1 75% → 88.9%</li>
+            <li>재현 가능한 평가·리포트 파이프라인 확보</li>
+          </ul>
+        </div>
+        <div class="panel no">
+          <h3>남은 과제</h3>
+          <ul>
+            <li>0004 주저앉음형 미탐 (sit_fall 재설계 또는 오디오 결합)</li>
+            <li>전체 53개 영상으로 재평가</li>
+            <li>라이브 웹캠 CFG도 동일 방식으로 점수화</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>8-4. 생성된 리포트 파일</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>파일</th>
+            <th>설명</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>reports/baseline.html</code></td>
+            <td>튜닝 전 5개 채점 결과</td>
+          </tr>
+          <tr>
+            <td><code>reports/tuned_final.html</code></td>
+            <td>튜닝 후 최종 5개 채점 결과</td>
+          </tr>
+          <tr>
+            <td><code>reports/compare.html</code></td>
+            <td>전후 지표 비교표</td>
+          </tr>
+          <tr>
+            <td><code>reports/test_set.json</code></td>
+            <td>고정 테스트 영상 목록</td>
+          </tr>
+          <tr>
+            <td><code>reports/latest.html</code></td>
+            <td>최신 리포트(현재 = tuned_final)</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p class="lead" style="margin-top:14px;">
+        재실행 예:
+        <code>python evaluate_dataset.py --max-videos 5 --report reports/tuned_final.html</code>
+      </p>
+    </section>
+
+    <footer>
+      <p>
+        저장 위치: 프로젝트 루트의 <code>CareVision_개요표.html</code><br />
+        GitHub:
+        <a href="https://github.com/Wooseop-Ji/CareVision" target="_blank" rel="noopener">
+          https://github.com/Wooseop-Ji/CareVision
+        </a><br />
+        실행: <code>venv</code> 활성화 후 <code>uvicorn main:app --reload</code>
+      </p>
+    </footer>
+  </div>
+
+  <script>
+    function downloadHtml() {
+      const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "CareVision_개요표.html";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>

@@ -297,17 +297,43 @@ class FallJudge:
             self.center_hist.pop()
 
         # 급하강: hip_pct 급락 + 실제 하강 근거 (접근·천천히 눕기 제외)
-        real_descent = (
-            m["lower_visible"]
-            or (hip_drop is not None and hip_drop > c["HIP_DROP_MIN"])
-        )
-        if rate <= -c["DROP_RATE"] and real_descent and not self._looks_like_approach(m):
+        require_hd = bool(c.get("REQUIRE_HIP_DROP_FOR_RAPID", False))
+        if require_hd:
+            real_descent = hip_drop is not None and hip_drop > c["HIP_DROP_MIN"]
+        else:
+            real_descent = (
+                m["lower_visible"]
+                or (hip_drop is not None and hip_drop > c["HIP_DROP_MIN"])
+            )
+        # 창 안 hip_pct 낙폭 + 하강에 걸린 시간(천천히 눕기는 1.5초+ 걸림)
+        pct_drop = 0.0
+        ref_t = None
+        win = c["DROP_WINDOW"]
+        for (tt, hp) in self.hip_hist:
+            if t - tt <= win and (t - tt) > 1e-3:
+                drop = float(hp) - float(hip_pct)
+                if drop > pct_drop:
+                    pct_drop = drop
+                    ref_t = tt
+        min_pct_drop = float(c.get("RAPID_HIP_PCT_DROP", 0.0) or 0.0)
+        rapid_max_s = float(c.get("RAPID_MAX_SECONDS", 0.0) or 0.0)
+        dt_drop = (t - ref_t) if ref_t is not None else 999.0
+        pct_ok = (min_pct_drop <= 0.0) or (pct_drop >= min_pct_drop)
+        time_ok = (rapid_max_s <= 0.0) or (ref_t is not None and dt_drop <= rapid_max_s)
+        rapid_ok = pct_ok and time_ok
+
+        if (
+            rate <= -c["DROP_RATE"]
+            and real_descent
+            and rapid_ok
+            and not self._looks_like_approach(m)
+        ):
             self.last_rapid_t = t
         # 웹캠 상반신: 어깨가 '빠르게' 내려갈 때만 (가로비만으로 급하강 인정하지 않음)
         if c.get("ALLOW_TORSO_FALL") and hip_drop is not None and not self._looks_like_approach(m):
             y_rate = self._torso_y_rate(t, m)
             min_y = float(c.get("TORSO_Y_RATE_MIN", 0.22))
-            if hip_drop > c["HIP_DROP_TH"] and y_rate >= min_y:
+            if hip_drop > c["HIP_DROP_TH"] and y_rate >= min_y and rapid_ok:
                 self.last_rapid_t = t
         if self._looks_like_approach(m):
             self.last_rapid_t = None

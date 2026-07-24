@@ -1,0 +1,11 @@
+# CareVision — Raspberry Pi 5 (ASTRON)
+#   python3 -m pip install --break-system-packages -r requirements-pi.txt
+fastapi
+uvicorn[standard]
+python-multipart
+numpy
+opencv-python
+ultralytics
+segno
+# picamera2: sudo apt install -y python3-picamera2
+# Hailo-8:  AI HAT+ 드라이버 + yolov8n_pose.hef 준비 후 hailo_pose.py 연동

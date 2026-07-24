@@ -1,0 +1,24 @@
+{
+  "mode": "auto",
+  "camera": "auto",
+  "camera_width": 1280,
+  "camera_height": 720,
+  "fps": 5.0,
+  "imgsz": 480,
+  "box_conf": 0.16,
+  "jpeg_quality": 65,
+  "preview_width": 640,
+  "use_track": false,
+  "hailo_hef": "yolov8n_pose.hef",
+  "prefer_hailo": true,
+  "privacy": false,
+  "location": "거실",
+  "hardware": {
+    "board": "Raspberry Pi 5 8GB",
+    "ai_hat": "AI HAT+ Hailo-8 26TOPS",
+    "camera": "Camera Module 3",
+    "mic": "INMP441",
+    "pir": "HC-SR501",
+    "speaker": "MAX98357A"
+  }
+}

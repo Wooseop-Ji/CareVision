@@ -36,37 +36,94 @@ MAX_PEOPLE = 6
 DEFAULT_JUDGE_FPS = 5.0
 VIDEO_ANALYZE_FPS = 12.0
 
-# 노트북 웹캠용 — 실제 낙상(급하강)만, 접근·천천히 눕기 오탐 억제
+# Pi 기기 런타임(device_config) — configure_live_runtime()으로 덮어씀
+_LIVE_IMGSZ = 640
+_LIVE_USE_TRACK = True
+_LIVE_JUDGE_FPS = DEFAULT_JUDGE_FPS
+_LIVE_BOX_CONF = BOX_CONF_MIN
+
+
+def configure_live_runtime(
+    *,
+    fps: Optional[float] = None,
+    imgsz: Optional[int] = None,
+    use_track: Optional[bool] = None,
+    box_conf: Optional[float] = None,
+) -> None:
+    """ASTRON/Pi 프로파일에 맞춰 실시간 추론·판정 FPS를 조정합니다."""
+    global _LIVE_IMGSZ, _LIVE_USE_TRACK, _LIVE_JUDGE_FPS, _LIVE_BOX_CONF, _multi_judge
+    if fps is not None and fps > 0:
+        _LIVE_JUDGE_FPS = float(fps)
+    if imgsz is not None and imgsz > 0:
+        _LIVE_IMGSZ = int(imgsz)
+    if use_track is not None:
+        _LIVE_USE_TRACK = bool(use_track)
+    if box_conf is not None and 0.05 <= float(box_conf) <= 0.9:
+        _LIVE_BOX_CONF = float(box_conf)
+    # 다음 프레임부터 새 FPS 판정기 사용
+    _multi_judge = None
+
+# 노트북/Pi 실시간 — 5fps 대응 + 천천히 눕기(느린 하강)와 급낙상 분리
 LIVE_CFG = dict(
     CFG,
-    DROP_RATE=35.0,          # 느린 누움은 탈락
-    DROP_WINDOW=0.9,
+    DROP_RATE=34.0,
+    DROP_WINDOW=1.0,
     DESCENT_MEMORY=3.5,
     CONFIRM_S=0.55,
-    CONFIRM_GRACE=0.45,
-    CONFIRM_LONG_MULT=2.8,   # 무동작 없이 확정하려면 더 오래 유지
-    IMMOBILE_EPS=0.38,
-    ANGLE_LYING=48.0,
-    ASPECT_LYING=1.05,
-    HIP_FLOOR=38.0,
-    HIP_DROP_TH=0.16,
-    HIP_DROP_MIN=0.08,
-    SITFALL_HIP=22.0,
+    CONFIRM_GRACE=0.40,
+    CONFIRM_LONG_MULT=2.4,
+    IMMOBILE_EPS=0.36,
+    ANGLE_LYING=44.0,
+    ASPECT_LYING=0.98,
+    HIP_FLOOR=36.0,
+    HIP_DROP_TH=0.14,
+    HIP_DROP_MIN=0.07,
+    SITFALL_HIP=20.0,
     SITFALL_DROP=0.30,
     ALLOW_TORSO_FALL=True,
-    TORSO_Y_RATE_MIN=0.40,   # 어깨 y 하강 속도 하한(천천히 눕기 배제)
-    APPROACH_SCALE_RATIO=1.28,  # 체형이 이만큼 커지면 카메라 접근으로 간주
+    TORSO_Y_RATE_MIN=0.38,
+    APPROACH_SCALE_RATIO=1.28,
+    # hip_pct가 이 이상 떨어져야 급하강 후보
+    RAPID_HIP_PCT_DROP=16.0,
+    # 이 시간 안에 떨어져야 급낙상(천천히 2~3초 눕기는 제외)
+    RAPID_MAX_SECONDS=0.75,
+    REQUIRE_HIP_DROP_FOR_RAPID=False,
 )
 
-# 보조 판정 — 짧은 구간·큰 낙폭 + 누운 자세만 (접근/천천히는 제외)
+# 동영상/데이터셋용 — 조기 오탐 억제 (sit_fall은 별도 경로로 두지 않음)
+VIDEO_CFG = dict(
+    CFG,
+    DROP_RATE=42.0,
+    DESCENT_MEMORY=3.5,
+    CONFIRM_S=0.55,
+    CONFIRM_GRACE=0.40,
+    CONFIRM_LONG_MULT=2.2,
+    HIP_DROP_TH=0.18,
+    HIP_DROP_MIN=0.08,
+)
+
+# 보조 판정 — YOLO 프레임 간격(5fps) 고려
 NOSE_DROP_RATIO = 0.22
 NOSE_LOOKBACK_MIN = 0.20
-NOSE_LOOKBACK_MAX = 0.95
-NOSE_MIN_SPEED = 0.28          # 프레임높이 대비 /초 (느린 하강 배제)
-TORSO_ANGLE_FALL = 50.0
-ASPECT_FALL = 1.05
-SHOULDER_GROWTH_MAX = 1.30     # 어깨폭 급확대 = 카메라로 다가옴
-LIVE_ALERT_COOLDOWN_SEC = 8.0
+NOSE_LOOKBACK_MAX = 1.0
+NOSE_MIN_SPEED = 0.32
+TORSO_ANGLE_FALL = 46.0
+ASPECT_FALL = 0.98
+SHOULDER_GROWTH_MAX = 1.26
+LIVE_ALERT_COOLDOWN_SEC = 10.0
+
+# 카메라 팬/틸트: 공통 이동은 크지만 자세(잔차)는 거의 안 바뀔 때만 억제
+# (낙상은 전신이 내려가며 잔차가 커지므로 여기서 걸러지지 않음)
+CAM_SHIFT_FRAC = 0.08
+CAM_RESIDUAL_FRAC = 0.028
+CAM_SUPPRESS_SEC = 0.9
+# 사람 검증 — 누운 자세(낮은 conf·가로 bbox)도 통과
+MIN_PERSON_HEIGHT_FRAC = 0.06
+MIN_VALID_KEYPOINTS = 3
+MIN_KP_CONF = 0.10
+MIN_KP_CONF_LYING = 0.06
+_prev_pose_xy: Optional[np.ndarray] = None
+_motion_suppress_until: float = -1.0
 
 _pose_model: Optional[YOLO] = None
 _multi_judge: Optional[MultiSubjectJudge] = None
@@ -78,6 +135,13 @@ _last_live_status: str = "대기"
 _last_live_pose: str = "-"
 _last_people_payload: list[dict] = []
 _last_person_count: int = 0
+_last_live_metrics: dict = {
+    "angle": None,
+    "aspect": None,
+    "hip_pct": None,
+    "final": "대기",
+    "pose": "-",
+}
 
 
 def get_live_status() -> dict:
@@ -86,6 +150,7 @@ def get_live_status() -> dict:
         "pose": _last_live_pose,
         "people": list(_last_people_payload),
         "person_count": _last_person_count,
+        "metrics": dict(_last_live_metrics),
     }
 
 
@@ -101,21 +166,25 @@ def _make_multi_judge(fps: float, live: bool = False) -> MultiSubjectJudge:
         return MultiSubjectJudge(
             fps=fps, cfg=LIVE_CFG, detect_sit_fall=False, forget_s=2.5
         )
-    return MultiSubjectJudge(fps=fps, detect_sit_fall=True, forget_s=2.0)
+    # 동영상: sit_fall 비활성(조기 앉기 오탐 방지). 수평 낙상 위주.
+    return MultiSubjectJudge(
+        fps=fps, cfg=VIDEO_CFG, detect_sit_fall=False, forget_s=2.0
+    )
 
 
 def _get_multi_judge() -> MultiSubjectJudge:
     global _multi_judge
     if _multi_judge is None:
-        _multi_judge = _make_multi_judge(DEFAULT_JUDGE_FPS, live=True)
+        _multi_judge = _make_multi_judge(_LIVE_JUDGE_FPS, live=True)
     return _multi_judge
 
 
 def reset_detection_state() -> None:
     global _multi_judge, _session_start, _live_last_alert_t, _id_assigner
     global _last_live_status, _last_live_pose, _backup_by_tid
-    global _last_people_payload, _last_person_count
-    _multi_judge = _make_multi_judge(DEFAULT_JUDGE_FPS, live=True)
+    global _last_people_payload, _last_person_count, _last_live_metrics
+    global _prev_pose_xy, _motion_suppress_until
+    _multi_judge = _make_multi_judge(_LIVE_JUDGE_FPS, live=True)
     _id_assigner = _IdAssigner()
     _session_start = None
     _backup_by_tid.clear()
@@ -124,6 +193,68 @@ def reset_detection_state() -> None:
     _last_live_pose = "-"
     _last_people_payload = []
     _last_person_count = 0
+    _last_live_metrics = {
+        "angle": None,
+        "aspect": None,
+        "hip_pct": None,
+        "final": "대기",
+        "pose": "-",
+    }
+    _prev_pose_xy = None
+    _motion_suppress_until = -1.0
+
+
+def _primary_xy_from_people(people: list[dict]) -> Optional[np.ndarray]:
+    if not people:
+        return None
+    top = max(people, key=lambda p: float(p.get("area") or 0.0))
+    xy = top.get("xy")
+    if xy is None:
+        return None
+    return np.asarray(xy, dtype=np.float64).reshape(17, 2)
+
+
+def _camera_moved(curr_xy: Optional[np.ndarray], frame_height: int, t: float) -> bool:
+    """공통 평행이동만 크고 자세 잔차는 작을 때 = 카메라 팬/틸트.
+
+    낙상·앉기처럼 관절 상대위치가 바뀌면 residual이 커져 억제하지 않는다.
+    """
+    global _prev_pose_xy, _motion_suppress_until
+    if curr_xy is None or frame_height <= 0:
+        _prev_pose_xy = None
+        return t < _motion_suppress_until
+
+    if _prev_pose_xy is None or _prev_pose_xy.shape != curr_xy.shape:
+        _prev_pose_xy = curr_xy.copy()
+        return t < _motion_suppress_until
+
+    deltas: list[np.ndarray] = []
+    for i in range(17):
+        if not _valid(curr_xy[i]) or not _valid(_prev_pose_xy[i]):
+            continue
+        deltas.append(curr_xy[i] - _prev_pose_xy[i])
+    _prev_pose_xy = curr_xy.copy()
+
+    if len(deltas) < 4:
+        return t < _motion_suppress_until
+
+    arr = np.asarray(deltas, dtype=np.float64)
+    mean_vec = arr.mean(axis=0)
+    shifts = np.linalg.norm(arr, axis=1)
+    residuals = np.linalg.norm(arr - mean_vec, axis=1)
+    median_shift = float(np.median(shifts))
+    median_resid = float(np.median(residuals))
+    h = float(frame_height)
+
+    # 공통 이동만 크고 자세는 거의 그대로 → 카메라 움직임
+    if (
+        median_shift >= CAM_SHIFT_FRAC * h
+        and median_resid < CAM_RESIDUAL_FRAC * h
+    ):
+        _motion_suppress_until = t + CAM_SUPPRESS_SEC
+        return True
+
+    return t < _motion_suppress_until
 
 
 def _session_time() -> float:
@@ -232,7 +363,8 @@ def _keypoints_for_judge(
 
     critical = {0, 5, 6, 11, 12, 13, 14, 15, 16}
     for index in range(17):
-        thr = 0.12 if index in critical else KEYPOINT_CONFIDENCE_MIN
+        # 누움/가림에서 관절 conf가 낮아도 판정용으로 유지
+        thr = 0.06 if index in critical else 0.15
         if float(person_conf[index]) < thr:
             kp[index] = 0.0
     return kp
@@ -240,28 +372,92 @@ def _keypoints_for_judge(
 
 def _run_pose(frame_array: np.ndarray, *, track: bool):
     model = _get_pose_model()
+    kwargs = dict(verbose=False, conf=_LIVE_BOX_CONF, imgsz=_LIVE_IMGSZ)
     if track:
         try:
             return model.track(
                 frame_array,
                 persist=True,
-                verbose=False,
-                conf=BOX_CONF_MIN,
+                tracker="bytetrack.yaml",
+                **kwargs,
             )
         except Exception:
-            return model(frame_array, verbose=False, conf=BOX_CONF_MIN)
-    return model(frame_array, verbose=False, conf=BOX_CONF_MIN)
+            return model(frame_array, **kwargs)
+    return model(frame_array, **kwargs)
+
+
+def _looks_like_person(
+    xy: np.ndarray,
+    conf: Optional[np.ndarray],
+    bbox: tuple[float, float, float, float],
+    frame_h: int,
+    frame_w: int,
+) -> bool:
+    """사물 오검출 걸러내기. 누운 사람은 conf·어깨가 약해도 통과시킨다."""
+    x1, y1, x2, y2 = bbox
+    bw = max(0.0, x2 - x1)
+    bh = max(0.0, y2 - y1)
+    if bh < 1.0 or bw < 1.0:
+        return False
+    span = max(bw, bh)
+    if frame_h > 0 and span < MIN_PERSON_HEIGHT_FRAC * float(frame_h):
+        return False
+    # 프레임 거의 전체 가로 + 매우 납작 → 침대/소파 등
+    if frame_w > 0 and bw > 0.95 * float(frame_w) and bh < 0.12 * float(frame_h):
+        return False
+    aspect = bw / bh
+    if aspect > 5.0 or aspect < 0.10:
+        return False
+
+    lying_like = aspect >= 0.72 or (bw > bh * 1.15 and span >= 0.08 * max(frame_h, 1))
+    thr = MIN_KP_CONF_LYING if lying_like else MIN_KP_CONF
+    c = conf if conf is not None else np.ones(17, dtype=np.float32)
+
+    def ok(i: int, t: Optional[float] = None) -> bool:
+        return _valid(xy[i]) and float(c[i]) >= (thr if t is None else t)
+
+    n_valid = sum(1 for i in range(17) if ok(i))
+    min_kp = 3 if lying_like else MIN_VALID_KEYPOINTS
+    if n_valid < min_kp:
+        return False
+
+    shoulders_both = ok(L_SH) and ok(R_SH)
+    shoulder_one = ok(L_SH) or ok(R_SH)
+    hips = ok(L_HIP) or ok(R_HIP)
+    nose = ok(0, max(0.05, thr - 0.02))
+    ankles = ok(15) or ok(16) or ok(13) or ok(14)
+
+    if lying_like:
+        # 옆/바닥 누움: 어깨·골반·코·무릎·발 중 하나만 있어도 허용
+        torso_pts = shoulder_one or hips or nose or ankles
+        if not torso_pts:
+            return False
+        if n_valid < 2:
+            return False
+        return True
+
+    if not shoulders_both:
+        # 서 있어도 가림이 있으면 한쪽 어깨+엉덩이/코로 허용
+        if not (shoulder_one and (hips or nose or ankles)):
+            return False
+    elif not hips and not nose and not ankles:
+        return False
+    return True
 
 
 def _extract_all_people(
     result,
     assigner: Optional[_IdAssigner] = None,
+    frame_shape: Optional[tuple[int, ...]] = None,
 ) -> list[dict]:
-    """검출된 모든 사람 (최대 MAX_PEOPLE). track_id 포함."""
+    """검출된 모든 사람 (최대 MAX_PEOPLE). track_id 포함. 사물 오검출 필터."""
     if result.keypoints is None or len(result.keypoints) == 0:
         return []
     if result.boxes is None or result.boxes.conf is None or len(result.boxes) == 0:
         return []
+
+    frame_h = int(frame_shape[0]) if frame_shape is not None and len(frame_shape) >= 2 else 0
+    frame_w = int(frame_shape[1]) if frame_shape is not None and len(frame_shape) >= 2 else 0
 
     boxes_conf = result.boxes.conf.cpu().numpy()
     boxes_xyxy = result.boxes.xyxy.cpu().numpy()
@@ -280,7 +476,7 @@ def _extract_all_people(
 
     people: list[dict] = []
     for i in range(len(boxes_conf)):
-        if float(boxes_conf[i]) < BOX_CONF_MIN:
+        if float(boxes_conf[i]) < _LIVE_BOX_CONF:
             continue
         if i >= len(xy_all):
             continue
@@ -291,6 +487,9 @@ def _extract_all_people(
         area = max(0.0, x2 - x1) * max(0.0, y2 - y1)
         cx, cy = (x1 + x2) * 0.5, (y1 + y2) * 0.5
         conf = conf_all[i] if conf_all is not None else None
+        bbox = (x1, y1, x2, y2)
+        if not _looks_like_person(np.asarray(xy), conf, bbox, frame_h, frame_w):
+            continue
         tid = None
         if track_ids is not None and i < len(track_ids):
             tid = int(track_ids[i])
@@ -299,7 +498,7 @@ def _extract_all_people(
                 "track_id": tid,
                 "xy": np.asarray(xy, dtype=np.float32),
                 "conf": np.asarray(conf, dtype=np.float32) if conf is not None else None,
-                "bbox": (x1, y1, x2, y2),
+                "bbox": bbox,
                 "cx": cx,
                 "cy": cy,
                 "area": area,
@@ -435,15 +634,58 @@ def analyze_frame_with_keypoints(
     누구라도 낙상하면 경보. keypoints는 화면용(우선 낙상자→가장 큰 사람).
     """
     global _last_live_status, _last_live_pose, _last_people_payload, _last_person_count
+    global _last_live_metrics
 
     if frame_array is None or frame_array.size == 0:
         return False, []
 
     frame_height = int(frame_array.shape[0])
     t = _session_time()
-    results = _run_pose(frame_array, track=True)
-    people = _extract_all_people(results[0]) if results else []
+
+    # Hailo HEF가 준비되면 NPU, 아니면 Ultralytics(CPU) — Pi 부하 완화용 imgsz/track
+    people: list[dict] = []
+    try:
+        from device_config import hailo_hef_path, load_device_config
+        from hailo_pose import hef_infer_people
+
+        dcfg = load_device_config()
+        if dcfg.get("prefer_hailo"):
+            hailo_people = hef_infer_people(frame_array, hailo_hef_path(dcfg))
+            if hailo_people is not None:
+                people = hailo_people
+    except Exception:
+        people = []
+
+    if not people:
+        results = _run_pose(frame_array, track=_LIVE_USE_TRACK)
+        assigner = None if _LIVE_USE_TRACK else _get_id_assigner()
+        people = (
+            _extract_all_people(
+                results[0],
+                assigner=assigner,
+                frame_shape=frame_array.shape,
+            )
+            if results
+            else []
+        )
+    else:
+        # Hailo 경로도 동일 사람 검증
+        people = [
+            p
+            for p in people
+            if _looks_like_person(
+                p["xy"],
+                p.get("conf"),
+                p["bbox"],
+                frame_height,
+                int(frame_array.shape[1]),
+            )
+        ]
     judge = _get_multi_judge()
+
+    cam_jitter = _camera_moved(
+        _primary_xy_from_people(people), frame_height, t
+    )
 
     people_map: dict[int, np.ndarray] = {}
     client_people: list[dict] = []
@@ -466,7 +708,7 @@ def analyze_frame_with_keypoints(
     people_status: list[dict] = []
     primary_keypoints: list[list[float]] = []
     backup_fall = False
-    fall_edge = bool(multi.get("any_fall"))
+    fall_edge = bool(multi.get("any_fall")) and not cam_jitter
 
     results_by_id = multi.get("results") or {}
     for person in client_people:
@@ -474,15 +716,26 @@ def analyze_frame_with_keypoints(
         ev_fall = results_by_id.get(tid)
         if ev_fall is None:
             status, pose = "정상", "-"
+            angle = aspect = hip_pct = None
         else:
             ev, _fell = ev_fall
             status = str(ev.get("final", "정상"))
             pose = str(ev.get("pose", "-"))
+            angle = ev.get("angle")
+            aspect = ev.get("aspect")
+            hip_pct = ev.get("hip_pct")
+            # 카메라 흔들림 구간에는 낙상/후보 표시도 정상으로 완화
+            if cam_jitter and ("낙상" in status or "주의" in status or "후보" in status):
+                status, pose = "정상", pose if pose not in ("누움",) else "앉음"
         person["status"] = status
         person["pose"] = pose
+        person["final"] = status
+        person["angle"] = angle
+        person["aspect"] = aspect
+        person["hip_pct"] = hip_pct
         people_status.append(person)
 
-        if not warming and tid in people_map:
+        if not warming and not cam_jitter and tid in people_map:
             if _update_live_backup_for(tid, people_map[tid], frame_height, t):
                 backup_fall = True
 
@@ -495,6 +748,21 @@ def analyze_frame_with_keypoints(
     _last_person_count = len(people_status)
     _last_people_payload = people_status
 
+    primary_ev = multi.get("primary_event") or {}
+    disp_final = str(primary_ev.get("final", "미검출" if not people_status else "정상"))
+    disp_pose = str(primary_ev.get("pose", "-"))
+    if cam_jitter:
+        disp_final = "정상"
+        if disp_pose in ("누움", "주저앉음", "하강"):
+            disp_pose = "앉음"
+    _last_live_metrics = {
+        "angle": primary_ev.get("angle"),
+        "aspect": primary_ev.get("aspect"),
+        "hip_pct": primary_ev.get("hip_pct"),
+        "final": disp_final,
+        "pose": disp_pose,
+    }
+
     if warming:
         _last_live_status = f"준비 중 ({_last_person_count}명)"
         _last_live_pose = "-"
@@ -502,14 +770,20 @@ def analyze_frame_with_keypoints(
             primary_keypoints = people_status[0]["keypoints"]
         return False, primary_keypoints
 
-    primary_ev = multi.get("primary_event") or {}
-    _last_live_status = str(primary_ev.get("final", "미검출" if not people_status else "정상"))
-    _last_live_pose = str(primary_ev.get("pose", "-"))
+    if cam_jitter:
+        _last_live_status = f"카메라 보정 중 · {_last_person_count}명"
+        _last_live_pose = disp_pose
+        if people_status:
+            primary_keypoints = people_status[0]["keypoints"]
+        return False, primary_keypoints
+
+    _last_live_status = disp_final
+    _last_live_pose = disp_pose
     if _last_person_count > 1:
         _last_live_status = f"{_last_live_status} · {_last_person_count}명"
 
     # 화면 스켈레톤: 낙상자 우선, 없으면 가장 큰 사람
-    fall_id = multi.get("fall_id")
+    fall_id = multi.get("fall_id") if fall_edge else None
     if fall_id is not None:
         for person in people_status:
             if person["id"] == fall_id:
@@ -523,9 +797,11 @@ def analyze_frame_with_keypoints(
         should_alert = True
         who = f"#{fall_id}" if fall_id is not None else ""
         _last_live_status = f"낙상 의심{who} · {_last_person_count}명"
+        _last_live_metrics["final"] = "낙상 의심"
     elif not warming and backup_fall and _can_emit_live_alert(t):
         should_alert = True
         _last_live_status = f"낙상 의심(상체) · {_last_person_count}명"
+        _last_live_metrics["final"] = "낙상 의심"
 
     if should_alert:
         _mark_live_alert(t)
@@ -549,12 +825,34 @@ def _format_timestamp(sec: Optional[float]) -> Optional[str]:
     return f"{seconds:.1f}초 ({total:.1f}s)"
 
 
+def _reset_pose_tracker() -> None:
+    """영상마다 track 상태가 섞이지 않도록 YOLO tracker를 초기화."""
+    model = _get_pose_model()
+    predictor = getattr(model, "predictor", None)
+    if predictor is None:
+        return
+    trackers = getattr(predictor, "trackers", None)
+    if trackers:
+        try:
+            predictor.trackers = []
+        except Exception:
+            pass
+    try:
+        model.predictor = None
+    except Exception:
+        pass
+
+
 def analyze_video_file(
     video_path: str | Path,
     target_fps: float = VIDEO_ANALYZE_FPS,
     resize: int = 960,
+    stop_on_fall: bool = False,
 ) -> dict:
-    """동영상 파일 낙상 판정 (라이브와 별도 FallJudge)."""
+    """동영상 파일 낙상 판정 (라이브와 별도 FallJudge).
+
+    stop_on_fall=True 이면 첫 낙상 확정 직후 중단(평가·빠른 스캔용).
+    """
     import cv2
 
     path = Path(video_path)
@@ -571,6 +869,7 @@ def analyze_video_file(
     step = max(1, round(vfps / target_fps))
     eff_fps = vfps / step
 
+    _reset_pose_tracker()
     model = _get_pose_model()
     multi = _make_multi_judge(eff_fps, live=False)
     id_assigner = _IdAssigner()
@@ -603,7 +902,9 @@ def analyze_video_file(
             t = frame_idx / vfps
             results = model.track(frame, persist=True, verbose=False, conf=BOX_CONF_MIN)
             people = _extract_all_people(
-                results[0], assigner=id_assigner
+                results[0],
+                assigner=id_assigner,
+                frame_shape=frame.shape,
             ) if results else []
 
             people_map = {
@@ -628,6 +929,8 @@ def analyze_video_file(
                 was_fallen = True
                 if multi_out.get("fall_id") is not None:
                     fallen_ids.add(int(multi_out["fall_id"]))
+                if stop_on_fall:
+                    break
 
             # 낙상으로 판정된 대상이 하나라도 fallen 상태면 유지
             for tid, (ev, _f) in (multi_out.get("results") or {}).items():
@@ -638,6 +941,11 @@ def analyze_video_file(
                     if fall_frame is None:
                         fall_frame = frame_idx
                         fall_time_sec = round(t, 2)
+                        if stop_on_fall:
+                            break
+
+            if stop_on_fall and fall_frame is not None:
+                break
 
             if was_fallen and fall_end_sec is None:
                 still_down = False

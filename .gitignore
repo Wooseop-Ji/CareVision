@@ -19,3 +19,9 @@ __pycache__/
 
 # 업로드된 임시 영상
 uploads/
+
+# 평가 중간 산출물(원하면 리포트 HTML은 커밋 가능)
+reports/*.csv
+reports/*.json
+!reports/latest.html
+!reports/test_set.json
