@@ -20,8 +20,8 @@ CFG_PATH = BASE_DIR / "device_config.json"
 
 # CPU만 쓸 때 Pi가 버티는 기본값 (Hailo 미연동 시)
 DEFAULTS: dict[str, Any] = {
-    "mode": "auto",  # auto | device | browser
-    "camera": "auto",  # auto | picamera2 | webcam
+    "mode": "device",  # auto | device | browser — Pi는 device 고정
+    "camera": "picamera2",  # auto | picamera2 | webcam
     "camera_width": 1280,
     "camera_height": 720,
     "fps": 5.0,
@@ -30,7 +30,7 @@ DEFAULTS: dict[str, Any] = {
     "jpeg_quality": 65,
     "preview_width": 640,
     "use_track": False,  # ByteTrack+lap 부담·누락 회피 → IdAssigner
-    "hailo_hef": "yolov8n_pose.hef",  # 있으면 NPU 시도
+    "hailo_hef": "yolov8s_pose.hef",  # models/ 또는 프로젝트 루트
     "prefer_hailo": True,
     "privacy": False,
     "location": "거실",
@@ -69,5 +69,15 @@ def save_device_config(cfg: dict[str, Any]) -> None:
 
 
 def hailo_hef_path(cfg: dict[str, Any] | None = None) -> Path:
+    """HEF 경로: 설정 파일명 → models/ → 루트 순으로 탐색."""
     cfg = cfg or load_device_config()
-    return BASE_DIR / str(cfg.get("hailo_hef") or "yolov8n_pose.hef")
+    name = str(cfg.get("hailo_hef") or "yolov8s_pose.hef")
+    candidates = [
+        Path(name) if Path(name).is_absolute() else BASE_DIR / name,
+        BASE_DIR / "models" / Path(name).name,
+        BASE_DIR / Path(name).name,
+    ]
+    for p in candidates:
+        if p.is_file():
+            return p
+    return candidates[1]

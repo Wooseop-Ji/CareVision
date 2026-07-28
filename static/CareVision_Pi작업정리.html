@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>CareVision — Pi5 포팅·튜닝 작업 정리</title>
+  <title>CareVision — Pi5 · Hailo 작업 정리</title>
   <style>
     :root {
       --bg: #0f1419;
@@ -38,8 +38,10 @@
       margin: 2.2rem 0 0.8rem;
       padding-left: 0.65rem;
       border-left: 3px solid var(--accent);
+      page-break-after: avoid;
     }
-    h3 { font-size: 1.05rem; margin: 1.4rem 0 0.5rem; color: #c5d4e8; }
+    h3 { font-size: 1.05rem; margin: 1.4rem 0 0.5rem; color: #c5d4e8; page-break-after: avoid; }
+    h4 { font-size: 0.98rem; margin: 1rem 0 0.4rem; color: #a8c4e0; }
     p, li { color: #d0dae6; }
     .card {
       background: var(--card);
@@ -47,6 +49,29 @@
       border-radius: 12px;
       padding: 1rem 1.2rem;
       margin: 0.8rem 0;
+    }
+    .detail {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1rem 1.2rem 1.1rem;
+      margin: 1rem 0;
+      page-break-inside: avoid;
+    }
+    .detail .why { color: var(--warn); font-weight: 600; font-size: 0.82rem; }
+    .detail .fix { color: var(--ok); font-weight: 600; font-size: 0.82rem; }
+    .detail .sum {
+      margin-top: 0.75rem;
+      padding-top: 0.65rem;
+      border-top: 1px dashed var(--line);
+      color: #b8cce0;
+      font-size: 0.92rem;
+    }
+    .flow {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
     }
     table {
       width: 100%;
@@ -77,6 +102,7 @@
       overflow-x: auto;
       font-size: 0.84rem;
       color: #c8e0f8;
+      page-break-inside: avoid;
     }
     .tag {
       display: inline-block;
@@ -98,170 +124,256 @@
       color: var(--muted);
       font-size: 0.85rem;
     }
+    @media print {
+      body { background: #0f1419; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .wrap { max-width: 100%; padding: 1rem; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <h1>CareVision — Raspberry Pi 5 포팅·튜닝 작업 정리</h1>
-      <p class="meta">작성일: 2026-07-24 · 대상: CareVision (ASTRON 키트 / Pi Camera Module 3)</p>
+      <h1>CareVision — Pi 5 · Hailo-8 작업 정리</h1>
+      <p class="meta">작성·갱신: 2026-07-27 · 대상: CareVision (ASTRON / Pi Camera Module 3 / AI HAT+)</p>
       <p class="meta">저장소: <code>https://github.com/Wooseop-Ji/CareVision.git</code></p>
+      <p class="meta">검증 Pi: <code>host2</code> · IP 예: <code>10.241.27.69</code></p>
     </header>
 
-    <h2>1. 목표와 결과</h2>
+    <h2>1. 목표와 현재 결과</h2>
     <div class="card">
       <p>
-        노트북용 CareVision 낙상 감지 앱을 <strong>Raspberry Pi 5</strong>에서 돌리고,
-        <strong>Camera Module 3(CSI)</strong>로 온디바이스 감시할 수 있게 포팅했습니다.
-        관제 UI는 fall_service(rpi_service) 스타일로 맞추고, 보호자용 PWA(<code>/guardian</code>)도 포함합니다.
+        노트북용 CareVision 낙상·복약 앱을 <strong>Raspberry Pi 5</strong>에서 돌리고,
+        <strong>Camera Module 3(CSI)</strong>로 온디바이스 감시하며,
+        <strong>AI HAT+ Hailo-8</strong>으로 YOLOv8-Pose를 NPU 가속합니다.
       </p>
       <p>
-        <span class="tag tag-ok">완료</span> 기기 카메라 모드 · 낙상 판정 튜닝 · Pi 배포 경로<br />
-        <span class="tag tag-warn">보류</span> Hailo-8 HEF 실연동 (스텁만 준비)<br />
-        <span class="tag tag-info">지속</span> 누움 인식 ↔ 낙상 민감도 현장 튜닝
+        <span class="tag tag-ok">완료</span> 기기 카메라 모드 · 낙상 튜닝 · Hailo NPU pose 연동<br />
+        <span class="tag tag-ok">완료</span> 복약 모듈·테스트 모드 · 보호자/관제 UI<br />
+        <span class="tag tag-info">현장</span> fps·낙상 오탐 추가 튜닝 · systemd 상시 기동
+      </p>
+      <p class="meta" style="margin-bottom:0">
+        2026-07-27 Pi 로그 확인:
+        <code>Hailo pose engine ready</code> /
+        <code>Hailo NPU pose path active (yolov8s_pose.hef)</code>
       </p>
     </div>
 
     <h2>2. 하드웨어 (ASTRON)</h2>
     <table>
-      <tr><th>부품</th><th>역할</th></tr>
-      <tr><td>Raspberry Pi 5 8GB + 쿨러 + 27W</td><td>서버·추론</td></tr>
-      <tr><td>AI HAT+ Hailo-8 (26 TOPS)</td><td>향후 NPU (현재 CPU YOLO)</td></tr>
-      <tr><td>Camera Module 3</td><td>picamera2 CSI 캡처</td></tr>
-      <tr><td>INMP441 / MAX98357A / HC-SR501</td><td>예약 (미연동)</td></tr>
+      <tr><th>부품</th><th>역할</th><th>상태</th></tr>
+      <tr><td>Raspberry Pi 5 8GB + 쿨러 + 27W</td><td>서버·오케스트레이션</td><td>사용 중</td></tr>
+      <tr><td>AI HAT+ Hailo-8 (26 TOPS)</td><td>YOLOv8s-Pose NPU</td><td><strong>연동 완료</strong></td></tr>
+      <tr><td>Camera Module 3 (imx708)</td><td>picamera2 CSI 1280×720</td><td>사용 중</td></tr>
+      <tr><td>INMP441 / MAX98357A / HC-SR501</td><td>음성·스피커·PIR</td><td>예약(미연동)</td></tr>
     </table>
 
-    <h2>3. 아키텍처 변화</h2>
-    <h3>이전 (브라우저 웹캠)</h3>
-    <pre>노트북 웹캠 → 브라우저 → WebSocket JPEG → CareVision(YOLO) → 결과</pre>
-    <h3>이후 (기기 모드)</h3>
-    <pre>Pi Camera (picamera2) → CareVision(YOLO + FallJudge)
-        → WebSocket/SSE → PC·폰 브라우저 (/monitor, /guardian)</pre>
+    <h2>3. 아키텍처</h2>
+    <h3>추론 경로 (현재)</h3>
+    <pre>Pi Camera (picamera2)
+  → prefer_hailo?
+       YES → HailoInfer(yolov8s_pose.hef) → pose 후처리 → people dict
+       NO / 실패 → Ultralytics YOLOv8n-pose (CPU)
+  → FallJudge / 복약 제스처
+  → WebSocket·SSE → PC·폰 (/ · /guardian · /medication)</pre>
     <ul>
-      <li><code>mode: auto|device|browser</code> — <code>device_config.json</code></li>
-      <li>관제에서 시작/중지/재시작으로 엔진 제어</li>
-      <li>포트 8000 — chemieye(fall_service)와 충돌 시 중지 필요</li>
+      <li><code>mode: device</code>, <code>camera: picamera2</code> — <code>device_config.json</code></li>
+      <li>HEF: <code>models/yolov8s_pose.hef</code> (Hailo-8 Model Zoo)</li>
+      <li>포트 8000 — chemieye와 충돌 시 <code>systemctl stop chemieye</code></li>
     </ul>
 
-    <h2>4. 주요 추가·수정 파일</h2>
+    <h2>4. 주요 파일</h2>
     <table>
       <tr><th>파일</th><th>내용</th></tr>
-      <tr><td><code>pi_camera.py</code></td><td>picamera2 / USB 캡처, 재시도·버퍼 설정</td></tr>
-      <tr><td><code>device_config.py</code> / <code>.json</code></td><td>fps, imgsz, box_conf, 카메라 해상도 등</td></tr>
-      <tr><td><code>hailo_pose.py</code></td><td>Hailo HEF 스텁 (준비 시 NPU 경로)</td></tr>
-      <tr><td><code>main.py</code></td><td>기기 캡처 루프, SSE, /monitor·/guardian, 종료 CancelledError 처리</td></tr>
-      <tr><td><code>fall_detector.py</code></td><td>LIVE_CFG, 사람 검증, 카메라 흔들림 억제, 보조 낙상</td></tr>
-      <tr><td><code>fall_logic.py</code></td><td>급하강 RAPID_MAX_SECONDS / RAPID_HIP_PCT_DROP</td></tr>
-      <tr><td><code>static/index.html</code></td><td>관제 UI (fall_service형)</td></tr>
-      <tr><td><code>static/guardian.html</code> + PWA</td><td>보호자 앱, SW, icons</td></tr>
-      <tr><td><code>requirements-pi.txt</code></td><td>Pi 의존성 메모</td></tr>
+      <tr><td><code>pi_camera.py</code></td><td>picamera2/USB 캡처, 재시도·버퍼</td></tr>
+      <tr><td><code>device_config.py</code> / <code>.json</code></td><td>fps, imgsz, box_conf, hailo_hef 경로 탐색</td></tr>
+      <tr><td><code>hailo_pose.py</code></td><td>NPU 추론 → CareVision people dict (실패 시 None→CPU)</td></tr>
+      <tr><td><code>hailo_infer_rt.py</code></td><td>HailoRT InferModel 래퍼</td></tr>
+      <tr><td><code>hailo_pose_postprocess.py</code></td><td>YOLOv8-Pose decode/NMS (공식 예제 기반)</td></tr>
+      <tr><td><code>models/yolov8s_pose.hef</code></td><td>Hailo-8 pose HEF (~10MB)</td></tr>
+      <tr><td><code>fall_detector.py</code> / <code>fall_logic.py</code></td><td>LIVE 튜닝, 사람 필터, 급하강 게이트</td></tr>
+      <tr><td><code>medication_*.py</code></td><td>복약 감지·스케줄·테스트 모드</td></tr>
+      <tr><td><code>start_pi_device.sh</code></td><td>카메라 점검 후 <code>python3 main.py</code> (LF 필수)</td></tr>
+      <tr><td><code>static/index.html</code> 등</td><td>관제·보호자·복약 UI</td></tr>
     </table>
 
-    <h2>5. 튜닝 이슈와 대응 (타임라인)</h2>
-    <ol class="timeline">
-      <li>
-        <strong>사물 → 사람 오검출</strong><br />
-        box_conf 상향 + <code>_looks_like_person</code> (어깨/키포인트/크기)
-      </li>
-      <li>
-        <strong>앉음+카메라 팬 → 낙상 오탐</strong><br />
-        카메라 공통 이동 억제. 이후 <em>낙상 시 전신 하강</em>까지 억제되어 미탐 →
-        <strong>잔차(residual) 기반</strong>으로 변경 (자세 변화 있으면 낙상 허용)
-      </li>
-      <li>
-        <strong>누운 사람 미검출</strong><br />
-        누움용 필터 완화, box_conf↓, imgsz↑, 낮은 kp conf 유지
-      </li>
-      <li>
-        <strong>낙상 미탐</strong><br />
-        DROP_RATE·CONFIRM·HIP_DROP 완화, ALLOW_TORSO_FALL 유지
-      </li>
-      <li>
-        <strong>천천히 눕기 → 낙상 오탐</strong><br />
-        <code>RAPID_MAX_SECONDS=0.75</code> — 짧은 시간에만 급하강 인정
-      </li>
-      <li>
-        <strong>카메라 Failed to queue buffer</strong><br />
-        chemieye/다른 프로세스 점유 해제, <code>pi_camera</code> 재시도·video 구성,
-        필요 시 reboot
-      </li>
-      <li>
-        <strong>Ctrl+C 시 CancelledError ASGI 로그</strong><br />
-        WebSocket finally에서 CancelledError 무시
-      </li>
-      <li>
-        <strong>host2.local DNS 실패</strong><br />
-        mDNS 미해석 → <code>hostname -I</code> / 공유기에서 IP 확인 후
-        <code>ssh pi@&lt;IP&gt;</code>
-      </li>
-    </ol>
+    <h2>5. Hailo NPU 연동 (2026-07-27)</h2>
+    <div class="detail">
+      <h3>5.1 무엇을 했는가</h3>
+      <ol>
+        <li><code>hailortcli</code> / <code>/dev/hailo0</code> 확인 (FW 예: 4.23.0)</li>
+        <li>Model Zoo에서 <code>yolov8s_pose.hef</code> 확보 → <code>~/CareVision/models/</code></li>
+        <li><code>HailoInfer</code> + letterbox 전처리 + pose 후처리 연결</li>
+        <li><code>fall_detector</code>에서 Hailo people에 IdAssigner·사람 필터 적용</li>
+        <li>Pi에서 브라우저 WebSocket 시작 시 NPU 경로 로그 확인</li>
+      </ol>
+      <p class="sum">한 줄: HEF만 있는 스텁 → <strong>실제 HailoRT 추론</strong>까지 연결 완료.</p>
+    </div>
 
-    <h2>6. 현재 권장 런타임 설정</h2>
+    <div class="detail">
+      <h3>5.2 성공 판정 로그</h3>
+      <pre>Hailo pose engine ready: yolov8s_pose.hef input=640x640
+Hailo NPU pose path active (yolov8s_pose.hef)
+기기 카메라 시작 — picamera2(1280x720) fps=5.0</pre>
+      <p>API 확인:</p>
+      <pre>curl -s http://127.0.0.1:8000/api/device | python3 -m json.tool
+# hailo_hef_present: true
+# hailo_runtime: true
+# (브라우저로 실시간 시작 후) engine.running: true</pre>
+    </div>
+
+    <div class="detail">
+      <h3>5.3 배포 시 자주 나는 실수</h3>
+      <table>
+        <tr><th>증상</th><th>원인</th><th>해결</th></tr>
+        <tr>
+          <td>scp <code>dest open ... Failure</code></td>
+          <td>원격 <code>models/</code> 없음</td>
+          <td><code>mkdir -p ~/CareVision/models</code> 후 scp</td>
+        </tr>
+        <tr>
+          <td><code>set: invalid option</code> / unexpected EOF</td>
+          <td>쉘 스크립트 CRLF</td>
+          <td><code>sed -i 's/\r$//' start_pi_device.sh</code></td>
+        </tr>
+        <tr>
+          <td><code>device_config.json</code> FileNotFound</td>
+          <td>홈(~)에서 실행</td>
+          <td><code>cd ~/CareVision</code> 후 수정</td>
+        </tr>
+        <tr>
+          <td><code>engine.running: false</code></td>
+          <td>서버만 뜸, 브라우저 미접속</td>
+          <td><code>http://&lt;PiIP&gt;:8000/</code> 열어 device_start</td>
+        </tr>
+      </table>
+    </div>
+
+    <h2>6. 낙상 튜닝 타임라인 (요약)</h2>
+    <ol class="timeline">
+      <li><strong>사물→사람</strong> — box_conf + <code>_looks_like_person</code></li>
+      <li><strong>앉음+카메라 팬 오탐</strong> — residual 기반 흔들림 억제 (전신 하강만으로 막지 않음)</li>
+      <li><strong>누움 미검출</strong> — 누움 필터 완화, imgsz↑, box_conf 균형</li>
+      <li><strong>낙상 미탐</strong> — DROP/CONFIRM/HIP 완화, ALLOW_TORSO_FALL</li>
+      <li><strong>천천히 눕기 오탐</strong> — <code>RAPID_MAX_SECONDS≈0.75</code> + hip_pct 게이트</li>
+      <li><strong>카메라 버퍼 오류</strong> — chemieye 해제, pi_camera 재시도, 필요 시 reboot</li>
+      <li><strong>Ctrl+C CancelledError</strong> — WebSocket finally에서 무시</li>
+      <li><strong>host2.local DNS</strong> — IP/<code>hostname -I</code> 사용</li>
+    </ol>
+    <p class="meta">상세 원인·대응은 아래 §7 참고.</p>
+
+    <h2>7. 튜닝 이슈 상세</h2>
+
+    <div class="detail">
+      <h3>7.1 사물 → 사람 오검출</h3>
+      <p><span class="why">원인</span> conf를 낮추면 의자·베개에도 스켈레톤이 붙음.</p>
+      <p><span class="fix">대응</span> box_conf + 어깨/크기/키포인트 형태 검증.</p>
+      <p class="sum">모델 출력 위에 <strong>사람 형태 2차 필터</strong>.</p>
+    </div>
+
+    <div class="detail">
+      <h3>7.2 카메라 팬 vs 실제 낙상 (residual)</h3>
+      <p><span class="why">원인</span> 팬하면 관절이 한꺼번에 내려가 “급하강”처럼 보임.</p>
+      <p><span class="fix">대응</span> 공통 이동 + 자세 잔차. 잔차가 작을 때만 억제 → 진짜 낙상(자세 변화)은 통과.</p>
+    </div>
+
+    <div class="detail">
+      <h3>7.3 천천히 눕기 ≠ 낙상</h3>
+      <p><span class="fix">대응</span>
+        <code>RAPID_HIP_PCT_DROP</code> + <code>RAPID_MAX_SECONDS≈0.75</code> —
+        <strong>짧게 떨어져서 누운 경우</strong>만 급하강 인정.</p>
+    </div>
+
+    <div class="detail">
+      <h3>7.4 한눈에 흐름</h3>
+      <pre class="flow">검출(사람?) ──필터──► 자세/하강 시계열 ──급하강?──► 누움+유지 ──► 낙상
+     ▲                      ▲
+  사물 오검출            카메라 팬 vs 낙상
+  누움 미검출            천천히 눕기 vs 급낙상</pre>
+    </div>
+
+    <h2>8. 복약 모듈</h2>
+    <ul>
+      <li>파일: <code>medication_detector.py</code>, <code>medication_service.py</code>, <code>medication_objects.py</code>, 스케줄 JSON</li>
+      <li>COCO 알약 검출이 약해 <strong>테스트 모드</strong>(시간 무관·강제 watch)로 데모 가능</li>
+      <li>UI: <code>/medication</code>, 관제에서 데모 창, 보호자 <code>/guardian</code> 알림</li>
+      <li>엄격 모드: 약+물+손→입 — 현장 조명·각도에 민감</li>
+    </ul>
+
+    <h2>9. 현재 권장 설정</h2>
     <pre>{
-  "camera": "auto",
+  "mode": "device",
+  "camera": "picamera2",
   "camera_width": 1280,
   "camera_height": 720,
-  "fps": 5.0,
+  "fps": 10.0,
   "imgsz": 480,
   "box_conf": 0.16,
   "use_track": false,
+  "hailo_hef": "yolov8s_pose.hef",
   "prefer_hailo": true
 }</pre>
     <p class="meta">
-      LIVE_CFG 핵심: DROP_RATE≈34, RAPID_MAX_SECONDS=0.75, RAPID_HIP_PCT_DROP=16,
-      ALLOW_TORSO_FALL=true — <em>천천히 눕기 ≠ 낙상</em>, <em>급히 넘어짐 = 낙상</em>
+      Hailo 안정화 전 기본은 fps 5.0이었고, NPU 확인 후 10.0 권장.
+      LIVE_CFG 핵심: DROP_RATE≈34, RAPID_MAX_SECONDS=0.75, RAPID_HIP_PCT_DROP=16, ALLOW_TORSO_FALL=true.
     </p>
-
-    <h2>7. Pi 배포·실행 명령</h2>
-    <h3>PC → Pi 파일 반영</h3>
-    <pre>scp C:\CareVision\fall_detector.py C:\CareVision\fall_logic.py `
-  C:\CareVision\main.py C:\CareVision\device_config.py `
-  C:\CareVision\device_config.json C:\CareVision\pi_camera.py `
-  pi@&lt;PiIP&gt;:~/CareVision/</pre>
-    <h3>Pi에서 실행</h3>
-    <pre>sudo systemctl stop chemieye 2>/dev/null
-sudo systemctl disable chemieye 2>/dev/null
-pkill -f "python3 main.py"
+    <pre># fps만 올릴 때 (반드시 CareVision 디렉터리에서)
 cd ~/CareVision
-python3 main.py
-# 브라우저: http://&lt;PiIP&gt;:8000/monitor</pre>
-    <h3>SSH (.local 실패 시)</h3>
-    <pre># Pi에 모니터가 있으면
-hostname -I
+python3 - <<'PY'
+import json
+from pathlib import Path
+p = Path("device_config.json")
+cfg = json.loads(p.read_text(encoding="utf-8"))
+cfg["fps"] = 10.0
+p.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+print("fps ->", cfg["fps"])
+PY</pre>
 
-# PC에서
-ssh pi@192.168.x.x
-# 또는 ssh 설정 Host pi5 의 HostName을 IP로 변경</pre>
+    <h2>10. Pi 배포·실행</h2>
+    <h3>PC → Pi (Hailo 포함)</h3>
+    <pre># PowerShell
+ssh pi@host2 "mkdir -p ~/CareVision/models"
 
-    <h2>8. 기대 동작 체크리스트</h2>
+scp C:\CareVision\hailo_pose.py C:\CareVision\hailo_infer_rt.py `
+  C:\CareVision\hailo_pose_postprocess.py C:\CareVision\device_config.py `
+  C:\CareVision\device_config.json C:\CareVision\fall_detector.py `
+  C:\CareVision\start_pi_device.sh `
+  pi@host2:~/CareVision/
+
+scp C:\CareVision\models\yolov8s_pose.hef pi@host2:~/CareVision/models/</pre>
+    <h3>Pi에서 기동</h3>
+    <pre>cd ~/CareVision
+# 스크립트가 CRLF면:
+sed -i 's/\r$//' start_pi_device.sh
+
+# Hailo 준비 확인
+python3 -c "from device_config import hailo_hef_path; from hailo_pose import hailo_available; p=hailo_hef_path(); print(p, p.is_file(), hailo_available(p))"
+
+bash start_pi_device.sh
+# 브라우저: http://&lt;PiIP&gt;:8000/</pre>
+
+    <h2>11. 기대 동작 체크리스트</h2>
     <table>
       <tr><th>상황</th><th>기대</th></tr>
+      <tr><td>서버 기동</td><td>Uvicorn :8000, API device 200</td></tr>
+      <tr><td>브라우저 실시간 시작</td><td>Hailo engine ready / NPU path active</td></tr>
       <tr><td>서 있음 / 앉기</td><td>정상</td></tr>
-      <tr><td>이미 누워 있음</td><td>스켈레톤·누움 표시, 경보 없음</td></tr>
+      <tr><td>이미 누워 있음</td><td>스켈레톤·누움, 경보 없음</td></tr>
       <tr><td>천천히 눕기</td><td>정상(누움)</td></tr>
-      <tr><td>서서 급히 넘어짐 + 2~3초</td><td>낙상 의심</td></tr>
-      <tr><td>의자·베개 등 사물</td><td>사람으로 잡지 않음 (가능한 한)</td></tr>
+      <tr><td>서서 급히 넘어짐 + 유지</td><td>낙상 의심</td></tr>
+      <tr><td>Hailo 실패</td><td>자동 CPU YOLO 폴백 (서비스 유지)</td></tr>
     </table>
 
-    <h2>9. 알려진 한계</h2>
+    <h2>12. 알려진 한계·다음 단계</h2>
     <ul>
-      <li>CPU YOLOv8n-pose ≈ 수 FPS — 실시간성은 제한적</li>
-      <li>Hailo HEF 미연결 시 NPU 미사용</li>
-      <li>누움 인식과 낙상 민감도는 <strong>트레이드오프</strong> — 현장마다 재조정 필요</li>
-      <li>카메라 파이프라인 I/O 오류는 OS/점유 이슈로 재부팅이 필요할 수 있음</li>
+      <li>Hailo 입력은 640×640 letterbox — 원거리 소형 인물은 약할 수 있음</li>
+      <li>복약 알약 검출은 COCO 한계 — 테스트 모드/전용 모델 필요</li>
+      <li>누움↔낙상 민감도는 현장마다 재조정</li>
+      <li>다음: carevision.service systemd, fps A/B, 마이크·스피커·PIR, 데이터셋 evaluate</li>
     </ul>
 
-    <h2>10. 다음 단계 제안</h2>
-    <ol>
-      <li>yolov8n-pose HEF + HailoRT 바인딩으로 FPS 확보</li>
-      <li>현장 영상으로 LIVE_CFG A/B (evaluate_dataset / score)</li>
-      <li>carevision.service systemd 등록 (chemieye와 포트 분리)</li>
-      <li>마이크·스피커·PIR 연동 (알림 강화)</li>
-    </ol>
-
     <footer>
-      CareVision Pi 작업 정리 문서 · UI: <code>/monitor</code>, 보호자: <code>/guardian</code>,
-      본 문서: <code>/static/CareVision_Pi작업정리.html</code>
+      CareVision Pi·Hailo 작업 정리 · 관제 <code>/</code> · 보호자 <code>/guardian</code> · 복약 <code>/medication</code><br />
+      HTML: <code>static/CareVision_Pi작업정리.html</code> · PDF: <code>static/CareVision_Pi작업정리.pdf</code>
     </footer>
   </div>
 </body>

@@ -1,6 +1,6 @@
 {
-  "mode": "auto",
-  "camera": "auto",
+  "mode": "device",
+  "camera": "picamera2",
   "camera_width": 1280,
   "camera_height": 720,
   "fps": 5.0,
@@ -9,7 +9,7 @@
   "jpeg_quality": 65,
   "preview_width": 640,
   "use_track": false,
-  "hailo_hef": "yolov8n_pose.hef",
+  "hailo_hef": "yolov8s_pose.hef",
   "prefer_hailo": true,
   "privacy": false,
   "location": "거실",

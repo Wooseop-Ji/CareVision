@@ -669,18 +669,26 @@ def analyze_frame_with_keypoints(
             else []
         )
     else:
-        # Hailo 경로도 동일 사람 검증
+        # Hailo 경로도 동일 사람 검증 + IdAssigner
+        frame_w = int(frame_array.shape[1])
         people = [
             p
             for p in people
-            if _looks_like_person(
+            if float(p.get("box_conf") or 0.0) >= _LIVE_BOX_CONF
+            and _looks_like_person(
                 p["xy"],
                 p.get("conf"),
                 p["bbox"],
                 frame_height,
-                int(frame_array.shape[1]),
+                frame_w,
             )
         ]
+        people.sort(key=lambda p: float(p.get("area") or 0.0), reverse=True)
+        people = people[:MAX_PEOPLE]
+        if people and any(p.get("track_id") is None for p in people):
+            ids = _get_id_assigner().assign([(p["cx"], p["cy"]) for p in people])
+            for person, tid in zip(people, ids):
+                person["track_id"] = tid
     judge = _get_multi_judge()
 
     cam_jitter = _camera_moved(
