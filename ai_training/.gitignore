@@ -1,0 +1,12 @@
+# AI Hub 원본(용량 큼) — 로컬에만 보관
+data/raw/**/*
+!data/raw/README.txt
+
+# 변환·학습 산출물
+data/yolo/
+runs/
+wandb/
+*.pt
+*.onnx
+*.engine
+__pycache__/

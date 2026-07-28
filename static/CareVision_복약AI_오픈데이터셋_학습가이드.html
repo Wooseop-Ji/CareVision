@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareVision — 복약 AI 오픈 데이터셋 학습 가이드</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --line: #2a3a4f;
+      --text: #e8eef6;
+      --muted: #8fa3b8;
+      --accent: #3d9cf0;
+      --ok: #3ecf8e;
+      --warn: #f0b429;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+      background: #0f1419;
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 1.2rem;
+      margin-bottom: 1.8rem;
+    }
+    h1 { font-size: 1.65rem; margin: 0 0 0.35rem; }
+    .meta { color: var(--muted); font-size: 0.92rem; }
+    h2 {
+      font-size: 1.15rem;
+      margin: 1.8rem 0 0.7rem;
+      padding-left: 0.6rem;
+      border-left: 3px solid var(--accent);
+      page-break-after: avoid;
+    }
+    h3 { font-size: 1.02rem; margin: 1.2rem 0 0.45rem; color: #c5d4e8; }
+    p, li { color: #d0dae6; font-size: 0.95rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin: 0.6rem 0 1rem;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 0.5rem 0.65rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #243044; color: #b8cce0; }
+    code, a { color: #9ed0ff; word-break: break-all; }
+    a { text-decoration: none; }
+    ul, ol { padding-left: 1.2rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      margin: 0.7rem 0;
+      page-break-inside: avoid;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      font-weight: 600;
+      margin-right: 0.3rem;
+    }
+    .tag-star { background: rgba(240, 180, 41, 0.2); color: var(--warn); }
+    footer {
+      margin-top: 2rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    @media print {
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>CareVision — 복약 AI 오픈 데이터셋 학습 가이드</h1>
+      <p class="meta">작성일: 2026-07-28 · 대상: CareVision 복약 감지 · Raspberry Pi 5 / Hailo-8</p>
+      <p class="meta">목적: 공개 데이터셋으로 알약 검출·섭취 행동 모델을 학습하고 Pi에 배포하기 위한 로드맵</p>
+    </header>
+
+    <h2>1. 학습 과제 분리 (2개 모델)</h2>
+    <p>복약 전용 대규모 공개 데이터는 많지 않으므로, CareVision 구조에 맞게 과제를 나눕니다.</p>
+    <table>
+      <tr><th>목적</th><th>학습 과제</th><th>CareVision 활용</th></tr>
+      <tr><td>A. 알약/약통/물컵</td><td>객체 검출 (Detection)</td><td>손바닥·테이블 위 약, 컵</td></tr>
+      <tr><td>B. 먹는 동작/복약 행동</td><td>행동 인식 (Action Recognition)</td><td>손→입, 물 마시기, 먹는 척 구분</td></tr>
+    </table>
+    <div class="card">
+      <strong>핵심:</strong> A만으로는 「먹었는지」를, B만으로는 「음식·먹는 척」 구분이 어렵습니다.
+      <strong>A + B + UX 시퀀스</strong>(손바닽에 약 보여주기 → 입 → 물) 병행이 현실적입니다.
+    </div>
+
+    <h2>2. A. 알약·약품 객체 검출 — 오픈 데이터셋</h2>
+
+    <h3>2.1 MEDISEG <span class="tag tag-star">1순위</span></h3>
+    <ul>
+      <li>링크: <a href="https://doi.org/10.25383/city.28574786">https://doi.org/10.25383/city.28574786</a></li>
+      <li>GitHub: <a href="https://github.com/williamcwi/MEDISEG">github.com/williamcwi/MEDISEG</a></li>
+      <li>블리스터·다중 알약·조명 변화·가림 등 실제 환경에 가까운 설계</li>
+      <li>32종 알약, 8,000장+, COCO 형식(박스 + 세그멘테이션), CC BY 4.0</li>
+      <li>용도: 손바닥/테이블 위 작은 알약 검출기의 <strong>메인 데이터</strong></li>
+    </ul>
+
+    <h3>2.2 Labeled_full_pill (Roboflow)</h3>
+    <ul>
+      <li>링크: <a href="https://universe.roboflow.com/cocotoyolo-rg00w/labeled_full_pill">Roboflow Universe</a></li>
+      <li>약 3,390장 — tablet, capsule, damaged-pill, foreign-matter</li>
+      <li>용도: MEDISEG와 합쳐 YOLO 학습 (클래스 통합: pill, capsule, tablet)</li>
+    </ul>
+
+    <h3>2.3 Ultralytics Medical Pills (입문용)</h3>
+    <ul>
+      <li>링크: <a href="https://docs.ultralytics.com/datasets/detect/medical-pills/">Ultralytics medical-pills</a></li>
+      <li>115장 POC — 파이프라인 검증용, 실사용 단독 학습에는 부족</li>
+    </ul>
+
+    <h3>2.4 분류·물컵 보강</h3>
+    <ul>
+      <li><strong>150 Class Turkish Pill (Kaggle):</strong> 포장/약봉 분류 (~150종) — 「어떤 약」 식별용</li>
+      <li><strong>COCO bottle/cup</strong> 또는 Roboflow cup/bottle — water 클래스 보강</li>
+    </ul>
+
+    <p><strong>학습 권장:</strong> YOLOv8n/s (imgsz 640) → Pi/Hailo 배포 시 yolov8n 또는 HEF 변환</p>
+
+    <h2>3. B. 복약·섭취 행동 — 오픈 데이터셋</h2>
+    <p>「약 먹기」 전용 대규모 공개 데이터는 거의 없습니다. 섭취 동작 데이터로 pretrain/fine-tune합니다.</p>
+
+    <h3>3.1 복약에 가장 가까운 (소규모)</h3>
+    <ul>
+      <li><strong>Medicine intake (TimeSformer 논문)</strong></li>
+      <li>코드: <a href="https://github.com/arw5902/medicine">github.com/arw5902/medicine</a></li>
+      <li>실내 카메라 약 100개 영상, 복약 행동 라벨 — fine-tune 참고</li>
+    </ul>
+
+    <h3>3.2 손→입·삼키기 (음식이지만 패턴 유사)</h3>
+    <table>
+      <tr><th>데이터셋</th><th>규모</th><th>특징</th><th>활용</th></tr>
+      <tr>
+        <td>EatSense</td>
+        <td>135 RGB-D 영상</td>
+        <td>move hand towards mouth, pick up cup, drink</td>
+        <td>손→입·컵 들기 라벨</td>
+      </tr>
+      <tr>
+        <td>EatBench-2.7K</td>
+        <td>525 클립</td>
+        <td>CF → FAM → FIM 마이크로 액션</td>
+        <td>시계열 섭취 벤치마크</td>
+      </tr>
+      <tr>
+        <td>OREBA</td>
+        <td>202명</td>
+        <td>전면 영상 + IMU</td>
+        <td>pretrain 후 복약 소량 fine-tune</td>
+      </tr>
+    </table>
+    <ul>
+      <li>EatSense: <a href="https://groups.inf.ed.ac.uk/vision/DATASETS/EATSENSE/">University of Edinburgh</a></li>
+      <li>EatBench: <a href="https://huggingface.co/datasets/anonymous-eatbench-2026/EatBench-2.7K">Hugging Face</a></li>
+    </ul>
+    <div class="card">
+      <strong>현실적 접근:</strong> EatSense/EatBench로 「손→입 / 컵→입」 학습 후,
+      CareVision Pi로 촬영한 복약 영상 50~200개만 추가 라벨링해 fine-tune (효과 가장 큼).
+    </div>
+
+    <h2>4. CareVision + Pi 학습 로드맵</h2>
+
+    <h3>Phase 1 — 알약 검출 (PC/GPU, 1~2주)</h3>
+    <ol>
+      <li>MEDISEG + Labeled_full_pill 다운로드</li>
+      <li>클래스 통합: pill (tablet+capsule), water_bottle, cup</li>
+      <li>YOLOv8n/s 학습 (imgsz 640)</li>
+      <li>손바닽·거실 조명 이미지 100~300장 직접 촬영·라벨 → fine-tune</li>
+      <li>ONNX → Hailo HEF 변환 (pose HEF와 별도 detection HEF)</li>
+    </ol>
+
+    <h3>Phase 2 — 행동 인식 (PC/GPU, 2~4주)</h3>
+    <ol>
+      <li>EatSense에서 hand-to-mouth, drink, pick up cup 클립 추출</li>
+      <li>가벼운 모델: MobileNetV3 + LSTM 또는 X3D-S</li>
+      <li>복약 positive / 음식·먹는척 negative 이진 분류</li>
+      <li>자체 Pi 영상으로 fine-tune</li>
+    </ol>
+
+    <h3>Phase 3 — Pi 배포</h3>
+    <ul>
+      <li>Detection: Hailo 또는 CPU YOLOn</li>
+      <li>Action: 5~10fps, 16~32프레임 윈도우 추론</li>
+      <li>Rule: pill 검출 → hand-to-mouth → water drink 시퀀스</li>
+    </ul>
+
+    <h2>5. 직접 수집이 필요한 부분</h2>
+    <table>
+      <tr><th>시나리오</th><th>negative (가짜)</th><th>positive (진짜)</th></tr>
+      <tr><td>손바닽에 약</td><td>빈 손, 음식</td><td>알약/약통 on palm</td></tr>
+      <tr><td>복약</td><td>밥 먹기, 손만 입 근처</td><td>약+물+삼킴</td></tr>
+      <tr><td>조명</td><td colspan="2">CareVision Pi 카메라 각도·1280×720·거실 조명</td></tr>
+    </table>
+    <p><strong>최소 권장:</strong> 복약 positive 50클립 + negative 50클립 → 오픈 데이터 fine-tune</p>
+
+    <h2>6. 학습 환경 요약</h2>
+    <ul>
+      <li>학습: 노트북/Colab/GPU — Ultralytics CLI, PyTorch</li>
+      <li>라벨: Roboflow, CVAT, Label Studio</li>
+      <li>Pi 추론: .pt → ONNX → Hailo Dataflow Compiler</li>
+      <li>Pose는 이미 Hailo yolov8s_pose — 복약 detection만 새 HEF 추가</li>
+    </ul>
+
+    <h2>7. 추천 조합 (우선순위)</h2>
+    <table>
+      <tr><th>우선순위</th><th>데이터</th><th>학습 목표</th></tr>
+      <tr><td>★★★</td><td>MEDISEG + Roboflow pill</td><td>알약/캡슐 검출 YOLO</td></tr>
+      <tr><td>★★★</td><td>자체 Pi 영상 100장+</td><td>거실·손바닽 도메인 fine-tune</td></tr>
+      <tr><td>★★</td><td>EatSense / EatBench</td><td>손→입·물 마시기 행동</td></tr>
+      <tr><td>★★</td><td>arw5902/medicine (100영상)</td><td>복약 행동 fine-tune 참고</td></tr>
+      <tr><td>★</td><td>COCO bottle/cup</td><td>물컵 검출 보강</td></tr>
+    </table>
+
+    <h2>8. 주의사항</h2>
+    <ul>
+      <li>MEDISEG, EatBench 등 CC BY — 논문/보고서에 출처 표기</li>
+      <li>Kinetics/EatBench 영상은 YouTube CC — 상업 배포 시 라이선스 확인</li>
+      <li>150-class Turkish 등은 한국 약과 외형 상이 — generic pill shape는 MEDISEG가 적합</li>
+      <li>100% 자동 복약 증명은 연구 수준에서도 어려움 — UX(손바닽 보여주기) 병행 권장</li>
+    </ul>
+
+    <footer>
+      CareVision 복약 AI 오픈 데이터셋 학습 가이드 ·
+      HTML: static/CareVision_복약AI_오픈데이터셋_학습가이드.html ·
+      PDF: static/CareVision_복약AI_오픈데이터셋_학습가이드.pdf
+    </footer>
+  </div>
+</body>
+</html>

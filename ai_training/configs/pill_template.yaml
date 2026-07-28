@@ -1,0 +1,9 @@
+# CareVision 알약 검출 — prepare_aihub.py 실행 후 자동 생성됩니다.
+# 예시 (단일 클래스):
+#
+# path: C:/CareVision/ai_training/data/yolo
+# train: images/train
+# val: images/val
+# nc: 1
+# names:
+#   0: pill
