@@ -31,6 +31,22 @@ from fall_detector import (
     get_live_status,
 )
 from hailo_pose import hailo_available
+from medication_detector import (
+    apply_gesture_config,
+    get_medication_gesture_status,
+    reset_medication_detector,
+    update_medication_from_people,
+)
+from medication_service import (
+    load_schedule,
+    mark_skipped,
+    mark_taken,
+    poll_medication_alerts,
+    public_status as medication_public_status,
+    save_schedule,
+    set_force_watch,
+    try_confirm_from_camera,
+)
 from pi_camera import open_camera, probe_picamera2
 from vision_analyzer import analyze_frame, reset_detection_state
 
@@ -44,6 +60,7 @@ BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 INDEX_HTML = STATIC_DIR / "index.html"
 GUARDIAN_HTML = STATIC_DIR / "guardian.html"
+MEDICATION_HTML = STATIC_DIR / "medication.html"
 OVERVIEW_HTML = STATIC_DIR / "CareVision_개요표.html"
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
@@ -54,7 +71,6 @@ app = FastAPI(title="CareVision", description="노인 돌봄 AI 실시간 모니
 if (STATIC_DIR / "icons").is_dir():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-# SSE 중계 (보호자 앱) — fall_service와 동일 패턴
 EVENTS: list[dict[str, Any]] = []
 SUBS: list[asyncio.Queue] = []
 ENGINE_STATE = {
@@ -64,6 +80,98 @@ ENGINE_STATE = {
     "frames": 0,
     "frames_t0": time.time(),
 }
+_missed_watch_task: Optional[asyncio.Task] = None
+
+
+def publish(ev: dict[str, Any]) -> None:
+    ev = dict(ev)
+    ev.setdefault("ts", time.time())
+    EVENTS.append(ev)
+    if len(EVENTS) > 400:
+        del EVENTS[:-300]
+    for q in list(SUBS):
+        try:
+            q.put_nowait(ev)
+        except Exception:
+            pass
+
+
+def publish_medication_missed(slots: list[dict[str, Any]]) -> None:
+    for slot in slots:
+        label = slot.get("label") or "약"
+        publish(
+            {
+                "type": "medication_missed",
+                "msg": f"{label}을(를) 드시지 않은 것 같습니다. 확인해 주세요.",
+                "slot_id": slot.get("id"),
+                "label": label,
+                "time": slot.get("time"),
+                "missed_at": slot.get("missed_at"),
+                "medication": medication_public_status(get_medication_gesture_status()),
+            }
+        )
+        logger.info("미복용 알림: %s", label)
+
+
+def publish_medication_remind(slots: list[dict[str, Any]]) -> None:
+    for slot in slots:
+        label = slot.get("label") or "약"
+        left = slot.get("minutes_left")
+        left_txt = f"약 {int(left)}분" if left is not None else "곧"
+        publish(
+            {
+                "type": "medication_remind",
+                "msg": f"{label} 시간이 {left_txt} 남았습니다. 약을 드시는지 확인해 주세요.",
+                "slot_id": slot.get("id"),
+                "label": label,
+                "time": slot.get("time"),
+                "minutes_left": left,
+                "medication": medication_public_status(get_medication_gesture_status()),
+            }
+        )
+        logger.info("복약 리마인드: %s (%s)", label, left_txt)
+
+
+async def medication_missed_watch_loop() -> None:
+    while True:
+        try:
+            alerts = await asyncio.to_thread(poll_medication_alerts)
+            remind = alerts.get("remind") or []
+            missed = alerts.get("missed") or []
+            if remind:
+                publish_medication_remind(remind)
+            if missed:
+                publish_medication_missed(missed)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("복약 감시 오류")
+        await asyncio.sleep(30)
+
+
+@app.on_event("startup")
+async def _startup_med_watch() -> None:
+    global _missed_watch_task
+    try:
+        sch = load_schedule()
+        apply_gesture_config(sch.get("gesture"))
+        apply_gesture_config(sch.get("detection"))
+    except Exception:
+        pass
+    _missed_watch_task = asyncio.create_task(medication_missed_watch_loop())
+    logger.info("복약 리마인드·미복용 감시 시작 (30초 주기)")
+
+
+@app.on_event("shutdown")
+async def _shutdown_med_watch() -> None:
+    global _missed_watch_task
+    if _missed_watch_task is not None:
+        _missed_watch_task.cancel()
+        try:
+            await _missed_watch_task
+        except asyncio.CancelledError:
+            pass
+        _missed_watch_task = None
 
 
 def lan_ip() -> str:
@@ -86,19 +194,6 @@ def device_temp() -> Optional[float]:
             return round(int(f.read().strip()) / 1000, 1)
     except Exception:
         return None
-
-
-def publish(ev: dict[str, Any]) -> None:
-    ev = dict(ev)
-    ev.setdefault("ts", time.time())
-    EVENTS.append(ev)
-    if len(EVENTS) > 400:
-        del EVENTS[:-300]
-    for q in list(SUBS):
-        try:
-            q.put_nowait(ev)
-        except Exception:
-            pass
 
 
 def _encode_preview_jpeg(frame: np.ndarray, width: int, quality: int) -> str:
@@ -150,6 +245,13 @@ async def serve_guardian() -> FileResponse:
     return FileResponse(GUARDIAN_HTML, media_type="text/html")
 
 
+@app.get("/medication")
+async def serve_medication() -> FileResponse:
+    if not MEDICATION_HTML.is_file():
+        raise HTTPException(status_code=404, detail="medication.html 없음")
+    return FileResponse(MEDICATION_HTML, media_type="text/html")
+
+
 @app.get("/manifest.json")
 async def serve_manifest() -> FileResponse:
     return FileResponse(STATIC_DIR / "manifest.json", media_type="application/manifest+json")
@@ -181,6 +283,7 @@ async def api_info(request: Request) -> dict[str, Any]:
     return {
         "monitor": f"{base}/monitor",
         "guardian": f"{base}/guardian",
+        "medication": f"{base}/medication",
         "location": (cfg.get("hardware") or {}).get("location")
         or cfg.get("location")
         or "거실",
@@ -192,16 +295,15 @@ async def api_qr(request: Request) -> Response:
     info = await api_info(request)
     url = info["guardian"]
     try:
+        import io
+
         import segno
 
         out = segno.make(url)
-        import io
-
         buf = io.BytesIO()
         out.save(buf, kind="svg", scale=4)
         return Response(content=buf.getvalue(), media_type="image/svg+xml")
     except Exception:
-        # segno 없으면 단순 안내 SVG
         svg = (
             f'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">'
             f'<rect width="200" height="200" fill="#fff"/>'
@@ -274,6 +376,67 @@ async def post_config(body: dict[str, Any]) -> dict[str, Any]:
 @app.get("/api/history")
 async def api_history() -> list[dict[str, Any]]:
     return EVENTS[-80:]
+
+
+@app.get("/api/medication/status")
+async def api_medication_status() -> dict[str, Any]:
+    return medication_public_status(get_medication_gesture_status())
+
+
+@app.get("/api/medication/schedule")
+async def api_medication_schedule() -> dict[str, Any]:
+    return load_schedule()
+
+
+@app.post("/api/medication/schedule")
+async def api_medication_schedule_save(body: dict[str, Any]) -> dict[str, Any]:
+    schedule = load_schedule()
+    if "enabled" in body:
+        schedule["enabled"] = bool(body["enabled"])
+    if "remind_before_min" in body:
+        try:
+            schedule["remind_before_min"] = max(1, min(120, int(body["remind_before_min"])))
+        except (TypeError, ValueError):
+            pass
+    if "force_watch" in body:
+        schedule["force_watch"] = bool(body["force_watch"])
+    if "gesture" in body and isinstance(body["gesture"], dict):
+        gest = dict(schedule.get("gesture") or {})
+        gest.update(body["gesture"])
+        schedule["gesture"] = gest
+        apply_gesture_config(gest)
+    if "detection" in body and isinstance(body["detection"], dict):
+        det = dict(schedule.get("detection") or {})
+        det.update(body["detection"])
+        schedule["detection"] = det
+        apply_gesture_config(det)
+    if "slots" in body and isinstance(body["slots"], list):
+        schedule["slots"] = body["slots"]
+    save_schedule(schedule)
+    return {"ok": True, "schedule": load_schedule(), "status": medication_public_status()}
+
+
+@app.post("/api/medication/force-watch")
+async def api_medication_force_watch(body: dict[str, Any]) -> dict[str, Any]:
+    enabled = bool(body.get("enabled", True))
+    return set_force_watch(enabled)
+
+
+@app.post("/api/medication/taken")
+async def api_medication_taken(body: dict[str, Any]) -> dict[str, Any]:
+    slot_id = str(body.get("slot_id") or "")
+    if not slot_id:
+        raise HTTPException(status_code=400, detail="slot_id 필요")
+    method = str(body.get("method") or "manual")
+    return mark_taken(slot_id, method=method)
+
+
+@app.post("/api/medication/skip")
+async def api_medication_skip(body: dict[str, Any]) -> dict[str, Any]:
+    slot_id = str(body.get("slot_id") or "")
+    if not slot_id:
+        raise HTTPException(status_code=400, detail="slot_id 필요")
+    return mark_skipped(slot_id)
 
 
 @app.get("/api/stream")
@@ -361,11 +524,16 @@ async def send_analysis(
     metrics = live.get("metrics") or {}
     note_fps()
 
+    people = live.get("people") or []
+    gesture = await asyncio.to_thread(update_medication_from_people, people, None, frame)
+    med_confirm = await asyncio.to_thread(try_confirm_from_camera, gesture)
+    med_status = medication_public_status(gesture)
+
     payload: dict[str, Any] = {
         "type": "frame",
         "fall_detected": fall_detected,
         "keypoints": keypoints_list,
-        "people": live.get("people") or [],
+        "people": people,
         "subjects": [
             {
                 "id": p.get("id"),
@@ -374,7 +542,7 @@ async def send_analysis(
                 "hip_pct": p.get("hip_pct"),
                 "angle": p.get("angle"),
             }
-            for p in (live.get("people") or [])
+            for p in people
         ],
         "person_count": live.get("person_count") or 0,
         "status": live.get("status"),
@@ -387,6 +555,8 @@ async def send_analysis(
         "image_height": int(frame.shape[0]),
         "source": "device" if include_preview else "browser",
         "fps": ENGINE_STATE["fps"],
+        "medication": med_status,
+        "medication_gesture": gesture,
     }
 
     privacy = bool((cfg or {}).get("privacy", False))
@@ -402,7 +572,6 @@ async def send_analysis(
             payload["img"] = preview
 
     await websocket.send_json(payload)
-    # 보호자 앱용 SSE (미리보기 제외해 대역폭 절약 가능 — fall만 강조)
     pub = {k: v for k, v in payload.items() if k not in ("keypoints", "people")}
     publish(pub)
 
@@ -413,6 +582,18 @@ async def send_analysis(
                 "type": "fall",
                 "msg": "낙상 의심 확정 — 보호 대상 상태를 확인해 주세요.",
                 "img": payload.get("img"),
+            }
+        )
+
+    if med_confirm and not med_confirm.get("already"):
+        label = med_confirm.get("label") or "약"
+        logger.info("복약 확인(카메라): %s", label)
+        publish(
+            {
+                "type": "medication",
+                "msg": f"{label} 복약을 카메라로 확인했습니다.",
+                "slot_id": med_confirm.get("slot_id"),
+                "medication": med_confirm.get("state") or med_status,
             }
         )
 
@@ -434,6 +615,7 @@ async def device_capture_loop(websocket: WebSocket, stop_event: asyncio.Event) -
     cfg = load_device_config()
     apply_device_runtime(cfg)
     reset_detection_state()
+    reset_medication_detector()
     ENGINE_STATE["running"] = True
     ENGINE_STATE["started_at"] = time.time()
 
@@ -548,6 +730,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     cfg = load_device_config()
     apply_device_runtime(cfg)
     reset_detection_state()
+    reset_medication_detector()
     logger.info("WebSocket 연결 — %s", client_addr)
 
     stop_event = asyncio.Event()
@@ -564,7 +747,6 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                 websocket, raw_data, device_task=device_task, stop_event=stop_event
             )
     except asyncio.CancelledError:
-        # Ctrl+C / 서버 종료 시 정상 경로
         pass
     finally:
         stop_event.set()

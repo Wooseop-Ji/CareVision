@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1f6b4a">
+<title>CareVision 복약 확인</title>
+<style>
+:root{
+  --bg:#eef5f0; --card:#fff; --ink:#14201a; --sub:#5c6b62; --line:#d5e0d8;
+  --brand:#1f6b4a; --brand-ink:#145238;
+  --ok:#12915c; --ok-bg:#e7f6ef;
+  --warn:#b45309; --warn-bg:#fdf3e3;
+  --danger:#d92d20; --danger-bg:#feeceb;
+  --radius:22px;
+  --shadow:0 1px 2px rgba(20,32,26,.05),0 14px 32px -16px rgba(20,32,26,.18);
+}
+*{box-sizing:border-box}
+body{
+  margin:0 auto; max-width:480px; min-height:100vh;
+  font-family:'Pretendard',-apple-system,'Segoe UI','Malgun Gothic',sans-serif;
+  background:
+    radial-gradient(900px 420px at 10% -10%, #dceee3 0%, transparent 55%),
+    radial-gradient(700px 380px at 100% 0%, #e8efe4 0%, transparent 50%),
+    var(--bg);
+  color:var(--ink); padding:0 0 36px;
+  -webkit-font-smoothing:antialiased;
+}
+.hdr{
+  padding:28px 22px 30px;
+  background:linear-gradient(145deg,#1f6b4a,#2a8a5e 55%,#3a9a6a);
+  color:#fff; border-radius:0 0 28px 28px;
+}
+.hdr .brand{font-size:13px; opacity:.9; letter-spacing:.02em}
+.hdr h1{margin:10px 0 6px; font-size:28px; letter-spacing:-.4px; font-weight:800}
+.hdr p{margin:0; font-size:15px; opacity:.92; line-height:1.45}
+.conn{display:inline-flex; align-items:center; gap:7px; margin-top:14px;
+  font-size:13px; background:rgba(255,255,255,.16); padding:6px 12px; border-radius:99px}
+.conn .dot{width:8px; height:8px; border-radius:50%; background:#c8d8cf}
+.conn.on .dot{background:#7dffb0}
+.panel{margin:-18px 16px 0; background:var(--card); border:1px solid var(--line);
+  border-radius:var(--radius); box-shadow:var(--shadow); padding:22px 20px}
+.msg{font-size:22px; font-weight:800; line-height:1.35; letter-spacing:-.3px}
+.sub{margin-top:8px; font-size:14px; color:var(--sub); line-height:1.5}
+.phase{
+  display:inline-flex; margin-top:16px; padding:8px 14px; border-radius:999px;
+  font-size:14px; font-weight:700; background:#f2f6f3; color:var(--brand-ink);
+}
+.phase.watch{background:#e7f6ef; color:var(--ok)}
+.phase.act{background:var(--warn-bg); color:var(--warn)}
+.phase.done{background:var(--ok-bg); color:var(--ok)}
+.view{
+  margin:16px; border-radius:18px; overflow:hidden; background:#0b1220;
+  aspect-ratio:4/3; position:relative; border:1px solid #cfd9d2;
+}
+#video,#devicePreview{
+  width:100%; height:100%; object-fit:cover; display:none; position:absolute; inset:0;
+}
+#video{transform:scaleX(-1); z-index:1}
+#devicePreview{z-index:1}
+#devicePreview.visible,#video.visible{display:block}
+#poseCanvas{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:3}
+.placeholder{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  color:#8a93a3; font-size:15px; text-align:center; padding:24px; line-height:1.5; z-index:0;
+}
+.chip{position:absolute; left:12px; top:12px; z-index:4; color:#fff;
+  background:rgba(10,15,26,.62); backdrop-filter:blur(4px);
+  font-size:12px; font-weight:600; border-radius:8px; padding:5px 10px}
+.actions{display:flex; gap:10px; margin:0 16px}
+.btn{
+  flex:1; border:0; border-radius:16px; padding:18px 12px; font:inherit;
+  font-size:17px; font-weight:800; cursor:pointer; box-shadow:var(--shadow);
+}
+.btn.primary{background:var(--brand); color:#fff}
+.btn.primary:disabled{opacity:.45; cursor:default}
+.btn.ghost{background:#fff; color:var(--brand-ink); border:1.5px solid var(--line)}
+.btn.urgent{
+  background:linear-gradient(145deg,#b45309,#92400e); color:#fff;
+  font-size:20px; padding:22px 14px; animation:pulseBtn 1.4s infinite;
+}
+@keyframes pulseBtn{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
+.prompt{
+  display:none; margin:14px 16px 0; padding:18px 16px; border-radius:18px;
+  background:#fff7ed; border:2px solid #f0c889; box-shadow:var(--shadow);
+}
+.prompt.show{display:block}
+.prompt .t{font-size:20px; font-weight:800; color:#92400e; line-height:1.35}
+.prompt .s{margin-top:6px; font-size:14px; color:var(--sub)}
+.slots{margin:18px 16px 0; display:flex; flex-direction:column; gap:10px}
+.slot{
+  background:var(--card); border:1px solid var(--line); border-radius:16px;
+  padding:16px 16px; display:grid; grid-template-columns:1fr auto; gap:6px 12px;
+  align-items:center; box-shadow:0 1px 2px rgba(20,32,26,.04);
+}
+.slot.active{border-color:#9ecbb4; background:#f4faf7}
+.slot .lab{font-size:17px; font-weight:800}
+.slot .tm{font-size:13px; color:var(--sub)}
+.slot .st{font-size:14px; font-weight:800; white-space:nowrap}
+.st.pending{color:var(--sub)}
+.st.active{color:var(--warn)}
+.st.taken{color:var(--ok)}
+.st.missed{color:var(--danger)}
+.st.skipped{color:var(--sub)}
+.banner{
+  display:none; margin:14px 16px 0; padding:16px 18px; border-radius:16px;
+  background:linear-gradient(100deg,#12915c,#0e7a4c); color:#fff;
+  font-size:18px; font-weight:800; box-shadow:var(--shadow);
+}
+.banner.show{display:block}
+#captureCanvas{display:none}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <div class="brand">CareVision · 어르신 복약</div>
+  <h1>복약 확인</h1>
+  <p>카메라가 알약·물병을 보고, 몇 초 안에 둘 다 드시면 복약으로 확인합니다.</p>
+  <div class="conn" id="conn"><span class="dot"></span><span id="conntxt">연결 중…</span></div>
+</header>
+
+<div class="banner" id="banner">복약을 확인했어요. 잘하셨어요!</div>
+
+<div class="panel">
+  <div class="msg" id="msg">오늘의 복약 일정을 불러오는 중…</div>
+  <div class="sub" id="sub">카메라를 켜면 복약 장면을 확인합니다.</div>
+  <div class="phase" id="phase">대기</div>
+</div>
+
+<div class="view" id="viewwrap">
+  <div class="placeholder" id="ph">카메라가 꺼져 있습니다<br>아래 버튼으로 시작하세요</div>
+  <video id="video" autoplay playsinline muted></video>
+  <img id="devicePreview" alt="기기 카메라">
+  <canvas id="poseCanvas"></canvas>
+  <canvas id="captureCanvas"></canvas>
+  <span class="chip" id="chip">대기</span>
+</div>
+
+<div class="actions">
+  <button class="btn primary" id="btn-start">▶ 복약 확인 시작</button>
+  <button class="btn ghost" id="btn-stop" disabled>중지</button>
+</div>
+
+<div class="prompt" id="prompt">
+  <div class="t" id="prompt_t">약 시간이 얼마 남지 않았어요</div>
+  <div class="s">카메라가 못 볼 수도 있어요. 드셨다면 아래 버튼을 눌러 주세요.</div>
+  <button class="btn urgent" id="btn-manual" style="width:100%;margin-top:14px">먹었어요</button>
+</div>
+
+<div class="slots" id="slots"></div>
+<p class="hint">
+  알약(또는 작은 약통)과 물병이 화면에 보이게 한 뒤, 손→입으로 드세요.<br>
+  알약 복용과 물 마시기가 <b>8초 이내</b>에 이어지면 복약으로 확인합니다.<br>
+  인식이 어려우면 「먹었어요」로 직접 기록할 수 있습니다.
+</p>
+
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const WS_URL = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+const SKELETON = [[0,1],[0,2],[1,3],[2,4],[5,6],[5,7],[7,9],[6,8],[8,10],[5,11],[6,12],[11,12],[11,13],[13,15],[12,14],[14,16]];
+
+const video = $("video");
+const poseCanvas = $("poseCanvas");
+const poseCtx = poseCanvas.getContext("2d");
+const captureCanvas = $("captureCanvas");
+const captureCtx = captureCanvas.getContext("2d");
+const devicePreview = $("devicePreview");
+const viewwrap = $("viewwrap");
+
+let ws = null, mediaStream = null, captureTimer = null;
+let isRunning = false, runMode = "browser", busy = false, mirrorPose = true;
+let lastMedKey = "";
+
+function now(){ return new Date().toLocaleTimeString("ko-KR",{hour12:false}); }
+function statusLabel(s){
+  return ({pending:"대기", taken:"복용 완료", missed:"미복용", skipped:"건너뜀"})[s] || s;
+}
+function phaseClass(p){
+  if(p==="확인됨") return "done";
+  if(p==="복용중"||p==="약집기") return "act";
+  return "";
+}
+
+function renderStatus(med){
+  if(!med) return;
+  $("msg").textContent = med.message || "복약 상태를 확인하세요.";
+  const cur = med.current_slot;
+  const left = med.minutes_left!=null ? ` · 남은 ${med.minutes_left}분` : "";
+  $("sub").textContent = cur
+    ? `${cur.label||"약"} · ${cur.time||""}${left}`
+    : (med.date ? `오늘 ${med.date}` : "");
+  const g = med.gesture || {};
+  const phase = g.phase || "대기";
+  const el = $("phase");
+  el.textContent = med.watching ? `동작: ${phase}` : (med.force_watch ? "데모 창" : "복약 시간 아님");
+  el.className = "phase " + (med.watching ? (phaseClass(phase)||"watch") : "");
+
+  const prompt = $("prompt");
+  const showPrompt = !!(med.manual_prompt || med.ending_soon || med.force_watch)
+    && cur && (med.slots||[]).some(s=>s.id===cur.id && s.status==="pending");
+  if(prompt){
+    prompt.classList.toggle("show", showPrompt);
+    if(showPrompt){
+      $("prompt_t").textContent = med.force_watch
+        ? "데모 복약 창입니다. 드셨다면 눌러 주세요."
+        : ((cur.label||"약")+" 시간이 얼마 남지 않았어요");
+      $("btn-manual").onclick = async () => {
+        await fetch("/api/medication/taken",{
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({slot_id:cur.id, method:"manual"})
+        });
+        celebrate(cur.label);
+        refresh();
+      };
+    }
+  }
+
+  const box = $("slots");
+  box.innerHTML = "";
+  (med.slots||[]).forEach(slot => {
+    const row = document.createElement("div");
+    row.className = "slot" + (slot.active || slot.ending_soon ? " active" : "");
+    const stClass = slot.ending_soon ? "active" : (slot.active && slot.status==="pending" ? "active" : (slot.status||"pending"));
+    row.innerHTML =
+      `<div><div class="lab">${slot.label||slot.id}</div>`
+      + `<div class="tm">${slot.time||""}`
+      + (slot.taken_at ? ` · ${String(slot.taken_at).replace("T"," ").slice(11,16)} 확인` : "")
+      + (slot.ending_soon ? ` · 임박 ${slot.minutes_left}분` : "")
+      + `</div></div>`
+      + `<div class="st ${stClass}">${statusLabel(slot.status)}</div>`;
+    if(slot.status==="pending"){
+      const btn = document.createElement("button");
+      btn.className = "btn " + (slot.manual_prompt || slot.ending_soon ? "urgent" : "ghost");
+      btn.style.gridColumn = "1 / -1";
+      btn.style.marginTop = "4px";
+      btn.style.padding = slot.manual_prompt || slot.ending_soon ? "18px" : "12px";
+      btn.style.fontSize = slot.manual_prompt || slot.ending_soon ? "18px" : "15px";
+      btn.textContent = slot.manual_prompt || slot.ending_soon ? "먹었어요 (꼭 눌러 주세요)" : "먹었어요 (직접 확인)";
+      btn.onclick = async () => {
+        await fetch("/api/medication/taken",{
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({slot_id:slot.id, method:"manual"})
+        });
+        celebrate(slot.label);
+        refresh();
+      };
+      row.appendChild(btn);
+    }
+    box.appendChild(row);
+  });
+}
+
+function celebrate(label){
+  const b = $("banner");
+  b.textContent = (label||"약") + " 복약을 확인했어요. 잘하셨어요!";
+  b.classList.add("show");
+  setTimeout(()=>b.classList.remove("show"), 5000);
+}
+
+async function refresh(){
+  try{
+    const med = await (await fetch("/api/medication/status")).json();
+    renderStatus(med);
+  }catch(e){}
+}
+
+function resizePose(){
+  const r = viewwrap.getBoundingClientRect();
+  const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+  if(poseCanvas.width!==w||poseCanvas.height!==h){ poseCanvas.width=w; poseCanvas.height=h; }
+}
+function metrics(imgW,imgH){
+  const cw=poseCanvas.width, ch=poseCanvas.height;
+  if(!imgW||!imgH||!cw||!ch) return null;
+  const sa=imgW/imgH, ca=cw/ch;
+  let rw,rh,ox,oy;
+  if(sa>ca){ rh=ch; rw=ch*sa; ox=(cw-rw)/2; oy=0; }
+  else { rw=cw; rh=cw/sa; ox=0; oy=(ch-rh)/2; }
+  return {scaleX:rw/imgW, scaleY:rh/imgH, offsetX:ox, offsetY:oy};
+}
+function valid(p){ return Array.isArray(p)&&p.length>=2&&(+p[0]||+p[1]); }
+function scale(p,m){
+  let x=p[0]*m.scaleX+m.offsetX, y=p[1]*m.scaleY+m.offsetY;
+  if(mirrorPose) x=poseCanvas.width-x;
+  return {x,y};
+}
+function clearPose(){ poseCtx.clearRect(0,0,poseCanvas.width,poseCanvas.height); }
+function drawPeople(people, imgW, imgH){
+  resizePose(); clearPose();
+  const m=metrics(imgW,imgH); if(!m) return;
+  people.forEach(person=>{
+    const kp=person.keypoints; if(!Array.isArray(kp)) return;
+    poseCtx.strokeStyle="#3b82f6"; poseCtx.lineWidth=2.5;
+    SKELETON.forEach(([a,b])=>{
+      if(!valid(kp[a])||!valid(kp[b])) return;
+      const A=scale(kp[a],m), B=scale(kp[b],m);
+      poseCtx.beginPath(); poseCtx.moveTo(A.x,A.y); poseCtx.lineTo(B.x,B.y); poseCtx.stroke();
+    });
+    poseCtx.fillStyle="#39ff14";
+    kp.forEach(p=>{
+      if(!valid(p)) return;
+      const P=scale(p,m);
+      poseCtx.beginPath(); poseCtx.arc(P.x,P.y,3.5,0,Math.PI*2); poseCtx.fill();
+    });
+  });
+}
+
+function onFrame(d){
+  if(d.preview||d.img){
+    devicePreview.src = d.preview||d.img;
+    devicePreview.classList.add("visible");
+    $("ph").style.display="none";
+  }
+  const imgW=+d.image_width||640, imgH=+d.image_height||480;
+  if(Array.isArray(d.people)&&d.people.length) drawPeople(d.people,imgW,imgH);
+  else if(Array.isArray(d.keypoints)&&d.keypoints.length)
+    drawPeople([{id:1,keypoints:d.keypoints}],imgW,imgH);
+  else clearPose();
+
+  if(d.medication){
+    renderStatus(d.medication);
+    const cur = d.medication.current_slot;
+    const key = (cur&&cur.id||"") + ":" + (d.medication.slots||[])
+      .map(s=>s.id+s.status).join(",");
+    const g = d.medication_gesture || d.medication.gesture || {};
+    if(g.phase==="확인됨" && key!==lastMedKey){
+      lastMedKey = key;
+      celebrate(cur&&cur.label);
+    }
+    $("chip").textContent = (g.phase||"대기") + (d.fps!=null?` · ${d.fps}fps`:"");
+  }
+}
+
+function setConn(on, txt){
+  $("conn").className = "conn"+(on?" on":"");
+  $("conntxt").textContent = txt;
+}
+
+function connectWs(){
+  if(ws && (ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING))
+    return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    ws = new WebSocket(WS_URL);
+    const t=setTimeout(()=>reject(new Error("연결 시간 초과")),8000);
+    ws.onopen=()=>{ clearTimeout(t); setConn(true,"실시간 연결됨"); resolve(); };
+    ws.onerror=()=>{ clearTimeout(t); reject(new Error("연결 오류")); };
+    ws.onclose=()=>{
+      setConn(false,"재연결 중…");
+      if(isRunning) setTimeout(()=>{ connectWs().catch(()=>{}); }, 2000);
+    };
+    ws.onmessage=ev=>{
+      let d; try{d=JSON.parse(ev.data);}catch(_){return;}
+      if(d.type==="error"){ alert(d.message||"오류"); return; }
+      if(d.type==="frame" || d.keypoints || d.people || d.preview || d.medication)
+        onFrame(d);
+      if(d.type==="medication"){
+        celebrate((d.medication&&d.medication.current_slot&&d.medication.current_slot.label)||"약");
+        if(d.medication) renderStatus(d.medication);
+      }
+    };
+  });
+}
+
+function captureAndSend(){
+  if(!video.videoWidth||!ws||ws.readyState!==WebSocket.OPEN) return;
+  captureCanvas.width=video.videoWidth; captureCanvas.height=video.videoHeight;
+  captureCtx.drawImage(video,0,0);
+  const b64=captureCanvas.toDataURL("image/jpeg",0.7).split(",")[1];
+  ws.send(JSON.stringify({type:"frame",image:b64}));
+}
+
+async function startMon(){
+  if(busy||isRunning) return;
+  busy=true;
+  try{
+    const info = await (await fetch("/api/device")).json();
+    runMode = info.recommended_mode==="device" ? "device" : "browser";
+    await connectWs();
+    isRunning=true;
+    $("btn-start").disabled=true;
+    $("btn-stop").disabled=false;
+    $("ph").style.display="none";
+    if(runMode==="device"){
+      mirrorPose=false;
+      ws.send(JSON.stringify({type:"device_start"}));
+      $("chip").textContent="기기 카메라";
+    }else{
+      mirrorPose=true;
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video:{width:{ideal:640},height:{ideal:480}}, audio:false
+      });
+      video.srcObject=mediaStream;
+      video.classList.add("visible");
+      await video.play();
+      captureTimer=setInterval(captureAndSend,200);
+      $("chip").textContent="웹캠";
+    }
+  }catch(e){
+    alert("시작 실패: "+(e.message||e));
+    stopMon();
+  }finally{ busy=false; }
+}
+
+function stopMon(){
+  isRunning=false;
+  if(captureTimer){ clearInterval(captureTimer); captureTimer=null; }
+  if(ws&&ws.readyState===WebSocket.OPEN){
+    try{ ws.send(JSON.stringify({type:"device_stop"})); }catch(_){}
+  }
+  if(mediaStream){ mediaStream.getTracks().forEach(t=>t.stop()); mediaStream=null; }
+  video.srcObject=null; video.classList.remove("visible");
+  devicePreview.classList.remove("visible"); devicePreview.removeAttribute("src");
+  clearPose();
+  $("ph").style.display="flex";
+  $("btn-start").disabled=false;
+  $("btn-stop").disabled=true;
+  $("chip").textContent="대기";
+}
+
+$("btn-start").onclick=startMon;
+$("btn-stop").onclick=stopMon;
+window.addEventListener("resize", resizePose);
+window.addEventListener("beforeunload", stopMon);
+setInterval(refresh, 8000);
+refresh();
+setConn(false, "대기 중");
+})();
+</script>
+</body>
+</html>

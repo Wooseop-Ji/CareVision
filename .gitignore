@@ -20,8 +20,17 @@ __pycache__/
 # 업로드된 임시 영상
 uploads/
 
+# 복약 당일 기록(기기 로컬)
+medication_state.json
+
 # 평가 중간 산출물(원하면 리포트 HTML은 커밋 가능)
 reports/*.csv
 reports/*.json
 !reports/latest.html
 !reports/test_set.json
+
+# ai_training — raw data & run outputs (code only in git)
+ai_training/data/
+ai_training/runs/
+ai_training/wandb/
+models/pill_*.pt

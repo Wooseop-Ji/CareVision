@@ -119,7 +119,16 @@ header{display:flex;align-items:center;gap:14px;padding:20px 2px 16px;flex-wrap:
 .log{font-size:13px;max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
 .log div{padding:8px 12px;border-radius:9px;background:var(--danger-bg);border-left:3px solid var(--danger)}
 .log div.info{background:#f2f6fd;border-left-color:var(--brand)}
+.log div.med{background:var(--ok-bg);border-left-color:var(--ok)}
+.log div.medwarn{background:var(--warn-bg);border-left-color:var(--warn)}
 .log .t{color:var(--sub);font-size:11.5px;margin-right:6px;font-variant-numeric:tabular-nums}
+.mededit{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.medslot{display:grid;grid-template-columns:72px 1fr 70px;gap:8px;align-items:center}
+.medslot label{font-size:12.5px;font-weight:700;color:#344054}
+.medslot input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13px}
+.gestgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.gestgrid label{font-size:11.5px;color:var(--sub);display:flex;flex-direction:column;gap:4px}
+.gestgrid input{padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px}
 footer{max-width:1180px;margin:18px auto 0;font-size:12px;color:#98a2b3}
 </style>
 </head>
@@ -130,7 +139,7 @@ footer{max-width:1180px;margin:18px auto 0;font-size:12px;color:#98a2b3}
     <div class="mark">◉</div>
     <div>
       <div class="name">CareVision</div>
-      <div class="desc">AI 낙상 안전 모니터링</div>
+      <div class="desc">AI 낙상 안전 · 복약 확인</div>
     </div>
   </div>
   <div class="spacer"></div>
@@ -205,6 +214,37 @@ footer{max-width:1180px;margin:18px auto 0;font-size:12px;color:#98a2b3}
     </div>
 
     <div class="card">
+      <p class="sec">복약 확인</p>
+      <div class="mrow"><span>안내</span><b id="med_msg" style="font-size:12.5px;font-weight:600;max-width:58%;text-align:right">–</b></div>
+      <div class="mrow"><span>동작 인식</span><b id="med_phase">–</b></div>
+      <div class="mrow"><span>활성 슬롯</span><b id="med_slot">–</b></div>
+      <div id="med_slots" style="margin-top:8px"></div>
+      <div class="setrow" style="margin-top:8px">
+        <div><div class="n">테스트 모드 (시간 무관)</div>
+        <div class="d">스케줄 없이 복약 동작만 계속 감시·확인합니다</div></div>
+        <label class="tgl"><input type="checkbox" id="cfg-force" checked><span class="tr"></span></label>
+      </div>
+      <p class="sec" style="margin-top:14px">복약 스케줄</p>
+      <div class="mededit" id="med_edit"></div>
+      <div class="mrow" style="border:0;padding-top:10px">
+        <span>리마인드 (종료 N분 전)</span>
+        <input id="cfg-remind" type="number" min="1" max="120" value="15"
+          style="width:72px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;text-align:right">
+      </div>
+      <p class="sec" style="margin-top:10px">제스처 문턱</p>
+      <div class="gestgrid">
+        <label>손→입 거리<input id="g_face" type="number" step="0.01" min="0.2" max="1.2"></label>
+        <label>뻗기 깊이<input id="g_reach" type="number" step="0.01" min="0" max="0.8"></label>
+        <label>손→입 유지(초)<input id="g_hold" type="number" step="0.05" min="0.15" max="3"></label>
+        <label>쿨다운(초)<input id="g_cool" type="number" step="1" min="5" max="300"></label>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" type="button" id="btn-med-save">스케줄 저장</button>
+        <a class="btn" href="/medication" style="display:inline-block;text-decoration:none">어르신용 화면</a>
+      </div>
+    </div>
+
+    <div class="card">
       <p class="sec">보호 대상 <span id="scount" style="text-transform:none;font-weight:500"></span></p>
       <div class="subjects" id="subjects"><div class="sinfo">모니터링이 시작되면 표시됩니다.</div></div>
     </div>
@@ -256,9 +296,117 @@ function rankOf(f){return f&&String(f).includes("낙상 의심")?3:(f&&String(f)
 function badgeClass(f){return rankOf(f)>=2?"danger":(rankOf(f)===1?"warn":"ok");}
 function now(){return new Date().toLocaleTimeString("ko-KR",{hour12:false});}
 function fmtUp(s){if(s==null||s<=0)return"–";const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+"시간 "+m+"분":(m?m+"분":Math.floor(s)+"초");}
-function addLog(t,txt,info){const el=document.createElement("div"); if(info)el.className="info";
+function addLog(t,txt,kind){
+  const el=document.createElement("div");
+  if(kind===true || kind==="info") el.className="info";
+  else if(kind==="med") el.className="med";
+  else if(kind==="medwarn") el.className="medwarn";
   el.innerHTML='<span class="t">'+t+'</span>'+txt; $("log").prepend(el);
-  while($("log").children.length>40)$("log").lastChild.remove();}
+  while($("log").children.length>40)$("log").lastChild.remove();
+}
+
+function renderMedEdit(slots){
+  const box=$("med_edit"); if(!box) return;
+  box.innerHTML="";
+  (slots||[]).forEach((s,i)=>{
+    const row=document.createElement("div");
+    row.className="medslot";
+    row.innerHTML='<label>'+(s.label||s.id)+'</label>'
+      +'<input type="time" data-i="'+i+'" data-f="time" value="'+(s.time||"08:00")+'">'
+      +'<input type="number" data-i="'+i+'" data-f="window_min" min="10" max="240" value="'+(s.window_min||90)+'" title="창(분)">';
+    box.appendChild(row);
+  });
+  box.dataset.slots=JSON.stringify(slots||[]);
+}
+
+function fillGesture(g){
+  g=g||{};
+  if($("g_face") && document.activeElement!==$("g_face")) $("g_face").value=g.face_dist_frac??0.48;
+  if($("g_reach") && document.activeElement!==$("g_reach")) $("g_reach").value=g.reach_y_frac??0.12;
+  if($("g_hold") && document.activeElement!==$("g_hold")) $("g_hold").value=g.hand_mouth_hold_s??0.55;
+  if($("g_cool") && document.activeElement!==$("g_cool")) $("g_cool").value=g.cooldown_s??45;
+}
+
+function renderMed(med){
+  if(!med) return;
+  $("med_msg").textContent = med.message || "–";
+  const g = med.gesture || {};
+  $("med_phase").textContent = g.phase || "–";
+  $("med_slot").textContent = med.current_slot
+    ? ((med.current_slot.label||"")+" "+(med.current_slot.time||""))
+    : (med.force_watch||med.test_mode?"테스트(항상)":"없음");
+  if($("cfg-force") && document.activeElement!==$("cfg-force"))
+    $("cfg-force").checked=!!med.force_watch;
+  if($("cfg-remind") && document.activeElement!==$("cfg-remind"))
+    $("cfg-remind").value=med.remind_before_min??15;
+  if(med.gesture_config) fillGesture(med.gesture_config);
+  const box = $("med_slots");
+  if(box){
+    box.innerHTML = "";
+    (med.slots||[]).forEach(s=>{
+      const row = document.createElement("div");
+      row.className = "mrow";
+      let st="대기", col="var(--sub)";
+      if(s.status==="taken"){ st="복용 완료"; col="var(--ok)"; }
+      else if(s.status==="missed"){ st="미복용"; col="var(--danger)"; }
+      else if(s.ending_soon){ st="임박 "+(s.minutes_left??"")+"분"; col="var(--warn)"; }
+      else if(s.active){ st="확인 중"; col="var(--warn)"; }
+      row.innerHTML = "<span>"+(s.label||s.id)+" · "+(s.time||"")+"</span><b style='color:"+col+"'>"+st+"</b>";
+      box.appendChild(row);
+    });
+  }
+  const edit=$("med_edit");
+  if(edit && !edit.querySelector("input:focus")) renderMedEdit(med.slots);
+}
+
+async function loadMedSchedule(){
+  try{
+    const sch=await (await fetch("/api/medication/schedule")).json();
+    renderMedEdit(sch.slots||[]);
+    if($("cfg-remind")) $("cfg-remind").value=sch.remind_before_min??15;
+    if($("cfg-force")) $("cfg-force").checked=!!sch.force_watch;
+    fillGesture(sch.gesture||{});
+  }catch(e){}
+}
+
+async function saveMedSchedule(){
+  const box=$("med_edit");
+  let slots=[];
+  try{ slots=JSON.parse(box.dataset.slots||"[]"); }catch(_){ slots=[]; }
+  box.querySelectorAll("input").forEach(inp=>{
+    const i=+inp.dataset.i, f=inp.dataset.f;
+    if(!slots[i]) return;
+    if(f==="window_min") slots[i].window_min=+inp.value||90;
+    else if(f==="time") slots[i].time=inp.value||slots[i].time;
+  });
+  const body={
+    slots,
+    remind_before_min:+($("cfg-remind").value||15),
+    force_watch:!!$("cfg-force").checked,
+    gesture:{
+      face_dist_frac:+$("g_face").value,
+      reach_y_frac:+$("g_reach").value,
+      hand_mouth_hold_s:+$("g_hold").value,
+      cooldown_s:+$("g_cool").value,
+    }
+  };
+  const r=await (await fetch("/api/medication/schedule",{
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
+  })).json();
+  addLog(now(),"복약 스케줄이 저장되었습니다.","info");
+  if(r.status) renderMed(r.status);
+  else loadMedSchedule();
+}
+
+async function toggleForceWatch(){
+  const on=!!$("cfg-force").checked;
+  const r=await (await fetch("/api/medication/force-watch",{
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({enabled:on})
+  })).json();
+  addLog(now(), on?"데모 복약 창을 켰습니다.":"데모 복약 창을 껐습니다.", "med");
+  if(r.state) renderMed(r.state);
+}
 
 function setRunningUI(on){
   $("stateline").className="state "+(on?"on":"off");
@@ -365,6 +513,7 @@ function setFrame(d){
   else clearPose();
 
   if(d.fps!=null) $("fpsinfo").textContent="실시간 분석 중 · "+d.fps+" fps";
+  if(d.medication) renderMed(d.medication);
   nFrames++;
 }
 
@@ -396,6 +545,10 @@ fetch("/api/info").then(r=>r.json()).then(i=>{
   img.onload=()=>{$("qrimg").src="/api/qr.svg";$("qrbox").style.display="block";};
   img.src="/api/qr.svg";
 });
+fetch("/api/medication/status").then(r=>r.json()).then(renderMed).catch(()=>{});
+loadMedSchedule();
+if($("btn-med-save")) $("btn-med-save").onclick=saveMedSchedule;
+if($("cfg-force")) $("cfg-force").onchange=toggleForceWatch;
 
 function connectWs(){
   if(ws && (ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING)) return Promise.resolve();
@@ -416,6 +569,9 @@ function connectWs(){
         return;
       }
       if(d.fall_detected){ $("fallbanner").style.display="flex"; addLog(now(),"<b>긴급</b> — 낙상 의심 감지"); }
+      if(d.type==="medication"){ addLog(now(),"<b>복약</b> — "+(d.msg||"복약 확인"),"med"); if(d.medication) renderMed(d.medication); }
+      if(d.type==="medication_remind"){ addLog(now(),"<b>리마인드</b> — "+(d.msg||"복약 임박"),"medwarn"); if(d.medication) renderMed(d.medication); }
+      if(d.type==="medication_missed"){ addLog(now(),"<b>미복용</b> — "+(d.msg||"미복용"),"medwarn"); if(d.medication) renderMed(d.medication); }
       if(d.type==="frame" || d.keypoints || d.people || d.preview) setFrame(d);
     };
   });

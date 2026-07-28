@@ -7,7 +7,8 @@
 :root{
   --bg:#eef1f6; --card:#fff; --ink:#101828; --sub:#667085; --line:#e4e7ee;
   --brand:#2f54eb; --brand-ink:#1d39c4;
-  --ok:#12915c; --danger:#d92d20; --danger-bg:#feeceb;
+  --ok:#12915c; --warn:#b45309; --warn-bg:#fdf3e3; --warn-bd:#f0c889;
+  --danger:#d92d20; --danger-bg:#feeceb;
   --radius:18px;
   --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px -12px rgba(16,24,40,.14);
 }
@@ -57,7 +58,26 @@ body{font-family:'Pretendard',-apple-system,'Segoe UI','Malgun Gothic',sans-seri
   text-decoration:none;cursor:pointer;background:#fff}
 .btn.red{background:var(--danger);border-color:var(--danger);color:#fff}
 .btn.solid{background:var(--brand);color:#fff}
+.btn.warn{background:var(--warn);border-color:var(--warn);color:#fff}
 .small{font-size:11.5px;color:#98a2b3;margin:16px 20px 0;line-height:1.6}
+.medbox{background:var(--card);margin:16px;border-radius:var(--radius);
+  padding:16px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.medbox .ht{font-size:13px;font-weight:800;color:var(--sub);letter-spacing:.3px;
+  text-transform:uppercase;margin:0 0 10px}
+.medrow{display:flex;justify-content:space-between;align-items:center;
+  padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;gap:10px}
+.medrow:last-child{border-bottom:0}
+.medrow .lab{font-weight:700}
+.medrow .tm{font-size:12px;color:var(--sub);margin-top:2px}
+.medrow .st{font-weight:800;white-space:nowrap;font-size:13px}
+.st-taken{color:var(--ok)}.st-missed{color:var(--danger)}.st-pending{color:var(--sub)}
+.st-active{color:var(--warn)}.st-skipped{color:var(--sub)}
+#medcard{display:none;background:var(--card);margin:16px;border-radius:var(--radius);
+  overflow:hidden;border:1.5px solid var(--warn-bd);box-shadow:var(--shadow)}
+#medcard .chead{background:linear-gradient(100deg,#b45309,#92400e)}
+#okcard{display:none;background:var(--card);margin:16px;border-radius:var(--radius);
+  overflow:hidden;border:1.5px solid #9ecbb4;box-shadow:var(--shadow)}
+#okcard .chead{background:linear-gradient(100deg,#12915c,#0e7a4c)}
 </style></head><body>
 <div class="hdr">
   <div class="brand"><span class="mark">◉</span>CareVision 보호자</div>
@@ -66,13 +86,14 @@ body{font-family:'Pretendard',-apple-system,'Segoe UI','Malgun Gothic',sans-seri
 </div>
 <div class="status">
   <div class="big" id="stbig">🟢 평온해요</div>
-  <div class="sub" id="stsub">AI가 낙상 위험을 지켜보고 있습니다.</div>
+  <div class="sub" id="stsub">AI가 낙상·복약을 함께 지켜보고 있습니다.</div>
   <div class="mon" id="mon"><span class="ind"></span><span id="montxt">모니터링 상태 확인 중…</span></div>
 </div>
 <div class="rowbtns">
-  <button class="bigbtn" id="permbtn">🔔 낙상 알림 켜기</button>
+  <button class="bigbtn" id="permbtn">🔔 알림 켜기</button>
   <button class="bigbtn" id="installbtn">📲 앱 설치</button>
 </div>
+
 <div class="card" id="card">
   <div class="chead"><span>🚨 낙상 의심 감지</span><span class="tm" id="ctm"></span></div>
   <div class="cimg">
@@ -85,17 +106,45 @@ body{font-family:'Pretendard',-apple-system,'Segoe UI','Malgun Gothic',sans-seri
     <div class="btns">
       <a class="btn red" href="tel:119">119 신고</a>
       <a class="btn solid" href="tel:0000000000">전화 걸기</a>
-      <div class="btn" onclick="ack()">괜찮아요</div>
+      <div class="btn" onclick="ackFall()">괜찮아요</div>
     </div>
   </div>
 </div>
-<p class="small">💡 앱이 설치되어 있으면 더 빠르게 확인할 수 있어요. 설치 버튼이 보이지 않으면
+
+<div id="medcard">
+  <div class="chead"><span>💊 미복용 알림</span><span class="tm" id="medtm"></span></div>
+  <div class="cb">
+    <div class="why"><b id="medwhy">복약 시간을 넘겼습니다</b><br>
+      <span id="meddetail" style="color:var(--sub)">어르신이 약을 드시지 않은 것 같습니다.</span></div>
+    <div class="btns">
+      <a class="btn warn" href="tel:0000000000">전화 걸기</a>
+      <a class="btn solid" href="/medication">복약 화면</a>
+      <div class="btn" onclick="ackMed()">확인했어요</div>
+    </div>
+  </div>
+</div>
+
+<div id="okcard">
+  <div class="chead"><span>✅ 복약 확인</span><span class="tm" id="oktm"></span></div>
+  <div class="cb">
+    <div class="why" id="okwhy">어르신께서 약을 드셨습니다.</div>
+    <div class="btns">
+      <div class="btn solid" onclick="ackOk()">좋아요</div>
+    </div>
+  </div>
+</div>
+
+<div class="medbox">
+  <p class="ht">오늘 복약</p>
+  <div id="medlist"><div style="font-size:13px;color:var(--sub)">불러오는 중…</div></div>
+</div>
+
+<p class="small">💡 알림을 켜 두면 낙상·미복용을 바로 받을 수 있어요. 설치 버튼이 보이지 않으면
 브라우저 메뉴에서 "홈 화면에 추가"를 눌러 주세요.</p>
 <script>
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 const $=id=>document.getElementById(id);
 
-/* 앱 설치(PWA) */
 let deferredPrompt=null;
 window.addEventListener("beforeinstallprompt",e=>{
   e.preventDefault(); deferredPrompt=e; $("installbtn").style.display="block";
@@ -109,17 +158,84 @@ $("installbtn").onclick=async()=>{
 };
 window.addEventListener("appinstalled",()=>{$("installbtn").style.display="none";});
 
-/* 알림 권한 */
+if(Notification.permission==="granted"){
+  $("permbtn").textContent="✅ 알림 켜짐"; $("permbtn").classList.add("done");
+}
 $("permbtn").onclick=async()=>{
   const p=await Notification.requestPermission();
   if(p==="granted"){$("permbtn").textContent="✅ 알림 켜짐";$("permbtn").classList.add("done");}
   else $("permbtn").textContent="알림 차단됨 — 브라우저 설정 확인";
 };
-function ack(){ $("card").style.display="none";
+
+function ackFall(){ $("card").style.display="none";
   $("stbig").textContent="🔵 보호자 확인 완료"; $("stbig").style.color="var(--brand-ink)";
   $("stsub").textContent="계속해서 안전을 지켜보고 있습니다."; }
+function ackMed(){ $("medcard").style.display="none"; restoreCalmIfClear(); }
+function ackOk(){ $("okcard").style.display="none"; restoreCalmIfClear(); }
+function restoreCalmIfClear(){
+  if($("card").style.display==="block"||$("medcard").style.display==="block") return;
+  $("stbig").textContent="🟢 평온해요"; $("stbig").style.color="var(--ok)";
+  $("stsub").textContent="AI가 낙상·복약을 함께 지켜보고 있습니다.";
+}
 
-/* 위치 이름 + 모니터링 상태 */
+function stLabel(s, active){
+  if(s==="taken") return ["복용 완료","st-taken"];
+  if(s==="missed") return ["미복용","st-missed"];
+  if(s==="skipped") return ["건너뜀","st-skipped"];
+  if(active) return ["확인 중","st-active"];
+  return ["대기","st-pending"];
+}
+function renderMed(med){
+  if(!med) return;
+  const box=$("medlist"); box.innerHTML="";
+  const slots=med.slots||[];
+  if(!slots.length){ box.innerHTML='<div style="font-size:13px;color:var(--sub)">일정이 없습니다.</div>'; return; }
+  slots.forEach(s=>{
+    const [lab,cls]=stLabel(s.status,s.active);
+    const row=document.createElement("div"); row.className="medrow";
+    row.innerHTML='<div><div class="lab">'+(s.label||s.id)+'</div><div class="tm">'+(s.time||"")
+      +(s.taken_at?" · "+String(s.taken_at).replace("T"," ").slice(11,16):"")
+      +'</div></div><span class="st '+cls+'">'+lab+"</span>";
+    box.appendChild(row);
+  });
+  const missed=slots.filter(s=>s.status==="missed");
+  if(missed.length && $("medcard").style.display!=="block" && $("card").style.display!=="block"){
+    $("stbig").textContent="💊 미복용 "+missed.length+"건"; $("stbig").style.color="var(--warn)";
+    $("stsub").textContent=missed.map(s=>s.label).join(", ")+" — 확인해 주세요.";
+  }
+}
+
+function notify(title, body){
+  if(Notification.permission==="granted")
+    new Notification(title,{body, icon:"/static/icons/icon192.png"});
+  if(navigator.vibrate) navigator.vibrate([280,100,280]);
+}
+
+function showMissed(d){
+  const label=d.label||"약";
+  $("medcard").style.display="block";
+  $("medtm").textContent="방금 전";
+  $("medwhy").textContent=label+" 미복용";
+  $("meddetail").textContent=d.msg||(label+"을(를) 드시지 않은 것 같습니다. 확인해 주세요.");
+  $("stbig").textContent="💊 미복용 — "+label; $("stbig").style.color="var(--warn)";
+  $("stsub").textContent="복약 시간을 넘겼습니다. 전화로 확인해 주세요.";
+  notify("💊 미복용 알림", label+"을(를) 드시지 않은 것 같습니다. 지금 확인해 주세요.");
+  if(d.medication) renderMed(d.medication);
+}
+
+function showTaken(d){
+  const med=d.medication||{};
+  const label=(med.current_slot&&med.current_slot.label)||d.label||"약";
+  $("okcard").style.display="block";
+  $("oktm").textContent="방금 전";
+  $("okwhy").textContent=(d.msg)||(label+" 복약을 확인했습니다.");
+  if($("card").style.display!=="block" && $("medcard").style.display!=="block"){
+    $("stbig").textContent="✅ 복약 확인됨"; $("stbig").style.color="var(--ok)";
+    $("stsub").textContent=label+"을(를) 드셨습니다.";
+  }
+  if(med.slots) renderMed(med);
+}
+
 fetch("/api/info").then(r=>r.json()).then(i=>{ if(i.location)$("loc").textContent="어르신 댁 · "+i.location; });
 async function pollEngine(){
   try{
@@ -128,9 +244,12 @@ async function pollEngine(){
     $("montxt").textContent=s.running?"모니터링 작동 중":"모니터링이 중지되어 있습니다";
   }catch(e){}
 }
+async function pollMed(){
+  try{ renderMed(await (await fetch("/api/medication/status")).json()); }catch(e){}
+}
 setInterval(pollEngine,5000); pollEngine();
+setInterval(pollMed,15000); pollMed();
 
-/* 실시간 수신 */
 const es=new EventSource("/api/stream");
 es.onopen=()=>{$("conntxt").textContent="실시간 연결됨 · 기기 정상";$("conn").classList.add("on");};
 es.onerror=()=>{$("conntxt").textContent="재연결 중…";$("conn").classList.remove("on");};
@@ -141,13 +260,27 @@ es.onmessage=e=>{
       $("ev").src=d.img;
       $("hud").textContent=d.final+" · 골반 "+d.hip_pct+"%";
     }
+    if(d.medication) renderMed(d.medication);
   } else if(d.type==="fall"){
     $("card").style.display="block";
     $("ctm").textContent="방금 전";
     $("stbig").textContent="🚨 긴급 — 낙상 의심"; $("stbig").style.color="var(--danger)";
     $("stsub").textContent="상태를 확인하고 필요 시 아래 버튼으로 연락하세요.";
-    if(Notification.permission==="granted") new Notification("🚨 낙상 의심 감지", {body:"어르신 댁에서 낙상이 의심됩니다. 지금 확인해 주세요.", icon:"/static/icons/icon192.png"});
-    if(navigator.vibrate) navigator.vibrate([300,120,300]);
+    notify("🚨 낙상 의심 감지","어르신 댁에서 낙상이 의심됩니다. 지금 확인해 주세요.");
+  } else if(d.type==="medication_missed"){
+    showMissed(d);
+  } else if(d.type==="medication_remind"){
+    const label=d.label||"약";
+    $("medcard").style.display="block";
+    $("medtm").textContent="리마인드";
+    $("medwhy").textContent=label+" 시간 임박";
+    $("meddetail").textContent=d.msg||(label+" 복약 시간이 얼마 남지 않았습니다.");
+    $("stbig").textContent="💊 리마인드 — "+label; $("stbig").style.color="var(--warn)";
+    $("stsub").textContent="복약 창이 곧 끝납니다. 확인해 주세요.";
+    notify("💊 복약 리마인드", d.msg||(label+" 시간이 얼마 남지 않았습니다."));
+    if(d.medication) renderMed(d.medication);
+  } else if(d.type==="medication"){
+    showTaken(d);
   }
 };
 </script></body></html>

@@ -1,0 +1,52 @@
+{
+  "enabled": true,
+  "remind_before_min": 15,
+  "force_watch": true,
+  "test_mode": true,
+  "gesture": {
+    "face_dist_frac": 0.58,
+    "hand_mouth_hold_s": 0.28,
+    "consume_window_s": 12.0,
+    "object_memory_s": 8.0,
+    "cooldown_s": 20,
+    "reach_y_frac": 0.12,
+    "reach_memory_s": 4.0,
+    "require_both": false
+  },
+  "detection": {
+    "object_conf": 0.22,
+    "imgsz": 416,
+    "detect_interval_s": 0.3,
+    "pill_max_area_frac": 0.08,
+    "water_min_area_frac": 0.004,
+    "use_world": false,
+    "consume_window_s": 12.0,
+    "require_both": false
+  },
+  "slots": [
+    {
+      "id": "test",
+      "label": "테스트 복약",
+      "time": "00:00",
+      "window_min": 1440
+    },
+    {
+      "id": "morning",
+      "label": "아침약",
+      "time": "08:00",
+      "window_min": 90
+    },
+    {
+      "id": "noon",
+      "label": "점심약",
+      "time": "12:30",
+      "window_min": 90
+    },
+    {
+      "id": "evening",
+      "label": "저녁약",
+      "time": "19:00",
+      "window_min": 90
+    }
+  ]
+}
