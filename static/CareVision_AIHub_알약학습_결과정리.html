@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareVision - AI Hub 알약 학습 결과 정리</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --line: #2a3a4f;
+      --text: #e8eef6;
+      --muted: #8fa3b8;
+      --accent: #3d9cf0;
+      --ok: #3ecf8e;
+      --warn: #f0b429;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+      background: linear-gradient(165deg, #0b1220 0%, #152238 50%, #0f1419 100%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 1.2rem;
+      margin-bottom: 1.8rem;
+    }
+    h1 { font-size: 1.7rem; margin: 0 0 0.35rem; }
+    .meta { color: var(--muted); font-size: 0.92rem; }
+    h2 {
+      font-size: 1.15rem;
+      margin: 1.8rem 0 0.7rem;
+      padding-left: 0.6rem;
+      border-left: 3px solid var(--accent);
+    }
+    p, li { color: #d0dae6; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+      margin: 0.8rem 0;
+      page-break-inside: avoid;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 0.14rem 0.5rem;
+      border-radius: 999px;
+      font-weight: 600;
+      margin-right: 0.35rem;
+    }
+    .ok { background: rgba(62, 207, 142, 0.15); color: var(--ok); }
+    .warn { background: rgba(240, 180, 41, 0.15); color: var(--warn); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.6rem 0 1rem;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 0.55rem 0.7rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #243044; color: #b8cce0; }
+    code, .path {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.86em;
+      background: #0d1520;
+      color: #9ed0ff;
+      padding: 0.12em 0.4em;
+      border-radius: 4px;
+      word-break: break-all;
+    }
+    pre {
+      background: #0d1520;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      color: #c8e0f8;
+    }
+    ul, ol { padding-left: 1.2rem; }
+    footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>CareVision - AI Hub 알약 학습 결과 정리</h1>
+      <p class="meta">작성일: 2026-07-28 · 데이터: AI Hub 경구약제 이미지 TS_1/TL_1 · 모델: YOLOv8n</p>
+    </header>
+
+    <h2>1. 작업 목표</h2>
+    <div class="card">
+      <p>CareVision 복약 감지 기능에서 COCO 일반 물체 모델 대신 알약에 특화된 검출기를 쓰기 위해, AI Hub 경구약제 이미지 데이터의 소량 세트를 이용해 첫 번째 베이스라인 모델을 학습했다.</p>
+      <p>
+        <span class="tag ok">완료</span> AI Hub ZIP 직접 읽기 변환
+        <span class="tag ok">완료</span> YOLO 학습 파이프라인 구성
+        <span class="tag ok">완료</span> 500장 샘플 학습 및 가중치 저장
+      </p>
+    </div>
+
+    <h2>2. 사용 데이터</h2>
+    <table>
+      <tr><th>항목</th><th>내용</th></tr>
+      <tr><td>데이터셋</td><td>AI Hub 「약품식별 인공지능 개발을 위한 경구약제 이미지」</td></tr>
+      <tr><td>사용 파일</td><td><code>TS_1</code> 이미지 ZIP 약 3GB + <code>TL_1</code> 라벨 ZIP 약 8MB</td></tr>
+      <tr><td>원본 위치</td><td><code>C:\Users\kiger\Desktop\166.약품식별 인공지능 개발을 위한 경구약제 이미지 데이터</code></td></tr>
+      <tr><td>학습 샘플</td><td>ZIP 내부 매칭 1503장 중 <strong>499장</strong> 변환 사용</td></tr>
+      <tr><td>클래스 설정</td><td>단일 클래스 <code>pill</code></td></tr>
+    </table>
+
+    <h2>3. 구현 내용</h2>
+    <div class="card">
+      <ul>
+        <li><code>ai_training/prepare_aihub.py</code>로 AI Hub 원본을 YOLO 형식으로 변환</li>
+        <li>압축을 전부 풀지 않고 <code>TS_1.zip</code>과 <code>TL_1.zip</code>을 직접 읽는 ZIP 모드 지원</li>
+        <li><code>ai_training/train_yolo.py</code>로 <code>yolov8n.pt</code> 베이스 학습</li>
+        <li>완료 후 최고 성능 가중치를 <code>C:\CareVision\models\pill_yolov8n.pt</code>로 복사</li>
+      </ul>
+    </div>
+
+    <h2>4. 실행 명령</h2>
+    <pre>cd C:\CareVision\ai_training
+python prepare_aihub.py --raw-dir "C:\Users\kiger\Desktop\166.약품식별 인공지능 개발을 위한 경구약제 이미지 데이터" --series 1 --max-images 500
+python train_yolo.py --epochs 20 --device cpu --batch 4 --name aihub_ts1_500 --export-best</pre>
+
+    <h2>5. 학습 결과</h2>
+    <table>
+      <tr><th>항목</th><th>결과</th></tr>
+      <tr><td>학습 epoch</td><td>20</td></tr>
+      <tr><td>학습 시간</td><td>약 0.405시간 (약 24분)</td></tr>
+      <tr><td>환경</td><td>Python 3.12.5, torch 2.13.0+cpu, Ultralytics 8.4.104</td></tr>
+      <tr><td>최종 mAP50</td><td><strong>0.879</strong></td></tr>
+      <tr><td>최종 mAP50-95</td><td><strong>0.839</strong></td></tr>
+      <tr><td>Precision</td><td>0.848</td></tr>
+      <tr><td>Recall</td><td>0.747</td></tr>
+    </table>
+
+    <h2>6. 산출물 저장 위치</h2>
+    <div class="card">
+      <ul>
+        <li>YOLO 데이터셋: <code>C:\CareVision\ai_training\data\yolo\</code></li>
+        <li>학습 결과 폴더: <code>C:\CareVision\ai_training\runs\aihub_ts1_500\</code></li>
+        <li>최고 가중치: <code>C:\CareVision\ai_training\runs\aihub_ts1_500\weights\best.pt</code></li>
+        <li>CareVision 연동용 복사본: <code>C:\CareVision\models\pill_yolov8n.pt</code></li>
+      </ul>
+    </div>
+
+    <h2>7. 의미와 다음 단계</h2>
+    <div class="card">
+      <p>이번 결과로 CareVision 안에 AI Hub 기반 알약 전용 검출 모델을 만드는 첫 단계가 완료됐다. 현재는 TS_1 일부 500장만 사용했기 때문에, 다음 단계에서는 TS_1 전체 또는 추가 시리즈를 사용해 재학습하고, 이후 <code>medication_objects.py</code>가 새 모델을 실제로 사용하도록 연결하면 된다.</p>
+      <ol>
+        <li><code>pill_yolov8n.pt</code>를 복약 객체 검출 경로에 연결</li>
+        <li>TS_1 전체 1503장 또는 추가 시리즈로 재학습</li>
+        <li>Pi 실환경 이미지로 fine-tune 후 오탐/미탐 비교</li>
+        <li>필요 시 Hailo 변환 검토</li>
+      </ol>
+    </div>
+
+    <footer>
+      CareVision AI Hub 알약 학습 결과 문서 · HTML: <code>static/CareVision_AIHub_알약학습_결과정리.html</code>
+    </footer>
+  </div>
+</body>
+</html>

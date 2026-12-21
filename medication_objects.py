@@ -1,20 +1,28 @@
 """
 복약 객체 검출 — 알약(또는 약통) · 물병/컵
 
-기본: YOLOv8n COCO (bottle, cup → 물)
-알약: YOLO-World가 있으면 pill/tablet/capsule 탐지,
-      없으면 작은 bottle을 약통(알약 대용)으로 취급.
+우선순위:
+  1) models/pill_yolov8n.pt (AI Hub 학습 알약) + COCO bottle/cup(물)
+  2) YOLO-World (옵션)
+  3) COCO만 — 작은 bottle을 약통 대용
 """
 
 from __future__ import annotations
 
 import logging
 import time
+from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
 
 logger = logging.getLogger("carevision.medication.objects")
+
+_ROOT = Path(__file__).resolve().parent
+_PILL_WEIGHT_CANDIDATES = (
+    _ROOT / "models" / "pill_yolov8n.pt",
+    _ROOT / "pill_yolov8n.pt",
+)
 
 # COCO
 _COCO_BOTTLE = 39
@@ -28,9 +36,12 @@ _CFG: dict[str, Any] = {
     "pill_max_area_frac": 0.045,  # 프레임 대비 작은 박스 → 약통/알약 후보
     "water_min_area_frac": 0.008,
     "use_world": False,
+    "use_pill_model": True,
 }
 
 _det_model = None
+_pill_model = None
+_pill_failed = False
 _world_model = None
 _world_failed = False
 _last_t = -1.0
@@ -60,11 +71,20 @@ def apply_object_config(cfg: Optional[dict[str, Any]] = None) -> dict[str, Any]:
                 pass
     if "use_world" in cfg:
         _CFG["use_world"] = bool(cfg["use_world"])
+    if "use_pill_model" in cfg:
+        _CFG["use_pill_model"] = bool(cfg["use_pill_model"])
     return dict(_CFG)
 
 
 def get_object_config() -> dict[str, Any]:
     return dict(_CFG)
+
+
+def _resolve_pill_weights() -> Optional[Path]:
+    for path in _PILL_WEIGHT_CANDIDATES:
+        if path.is_file():
+            return path
+    return None
 
 
 def _get_det_model():
@@ -73,8 +93,32 @@ def _get_det_model():
         from ultralytics import YOLO
 
         _det_model = YOLO("yolov8n.pt")
-        logger.info("복약 객체 모델 로드: yolov8n.pt")
+        logger.info("복약 객체 모델 로드: yolov8n.pt (물/병)")
     return _det_model
+
+
+def _get_pill_model():
+    global _pill_model, _pill_failed
+    if _pill_failed or not _CFG.get("use_pill_model", True):
+        return None
+    if _pill_model is not None:
+        return _pill_model
+    weights = _resolve_pill_weights()
+    if weights is None:
+        logger.info("pill_yolov8n.pt 없음 → COCO/World 알약 경로 사용")
+        _pill_failed = True
+        return None
+    try:
+        from ultralytics import YOLO
+
+        _pill_model = YOLO(str(weights))
+        logger.info("복약 알약 모델 로드: %s", weights)
+        return _pill_model
+    except Exception as exc:
+        logger.warning("알약 모델 로드 실패: %s", exc)
+        _pill_failed = True
+        _pill_model = None
+        return None
 
 
 def _get_world_model():
@@ -99,6 +143,27 @@ def _get_world_model():
         _world_failed = True
         _world_model = None
         return None
+
+
+def _parse_pill_model(result, frame_area: float) -> list[dict[str, Any]]:
+    pills: list[dict[str, Any]] = []
+    if result.boxes is None or len(result.boxes) == 0:
+        return pills
+    conf_min = float(_CFG["object_conf"])
+    pill_max = float(_CFG["pill_max_area_frac"]) * frame_area
+    xyxy = result.boxes.xyxy.cpu().numpy()
+    confs = result.boxes.conf.cpu().numpy()
+    clss = result.boxes.cls.cpu().numpy().astype(int)
+    names = result.names or {}
+    for box, conf, cls_id in zip(xyxy, confs, clss):
+        if float(conf) < conf_min:
+            continue
+        area = _xyxy_area(box)
+        if area > pill_max * 2.5:
+            continue
+        name = str(names.get(int(cls_id), "pill"))
+        pills.append(_pack(name, box, conf, "pill"))
+    return pills
 
 
 def _xyxy_area(box: Any) -> float:
@@ -205,16 +270,50 @@ def detect_medication_objects(frame: np.ndarray) -> dict[str, Any]:
     backend = "coco"
     parsed: dict[str, list]
 
-    world = _get_world_model()
     try:
-        if world is not None:
-            results = world.predict(
+        pill_model = _get_pill_model()
+        if pill_model is not None:
+            pill_results = pill_model.predict(
                 frame, imgsz=imgsz, conf=float(_CFG["object_conf"]), verbose=False
             )
-            parsed = _parse_world(results[0], frame_area)
-            backend = "world"
-            # World가 비면 COCO로 보완
-            if not parsed["pills"] and not parsed["waters"]:
+            pills = _parse_pill_model(pill_results[0], frame_area)
+            det = _get_det_model()
+            water_results = det.predict(
+                frame,
+                imgsz=imgsz,
+                conf=float(_CFG["object_conf"]),
+                classes=[_COCO_BOTTLE, _COCO_CUP, _COCO_WINE],
+                verbose=False,
+            )
+            coco = _parse_coco(water_results[0], frame_area)
+            # 학습 알약이 있으면 COCO 작은 bottle(약통 대용)은 쓰지 않음
+            waters = coco["waters"]
+            parsed = {
+                "pills": pills,
+                "waters": waters,
+                "raw": pills + waters,
+            }
+            backend = "pill+coco"
+        else:
+            world = _get_world_model()
+            if world is not None:
+                results = world.predict(
+                    frame, imgsz=imgsz, conf=float(_CFG["object_conf"]), verbose=False
+                )
+                parsed = _parse_world(results[0], frame_area)
+                backend = "world"
+                if not parsed["pills"] and not parsed["waters"]:
+                    det = _get_det_model()
+                    results = det.predict(
+                        frame,
+                        imgsz=imgsz,
+                        conf=float(_CFG["object_conf"]),
+                        classes=[_COCO_BOTTLE, _COCO_CUP, _COCO_WINE],
+                        verbose=False,
+                    )
+                    parsed = _parse_coco(results[0], frame_area)
+                    backend = "coco-fallback"
+            else:
                 det = _get_det_model()
                 results = det.predict(
                     frame,
@@ -224,18 +323,7 @@ def detect_medication_objects(frame: np.ndarray) -> dict[str, Any]:
                     verbose=False,
                 )
                 parsed = _parse_coco(results[0], frame_area)
-                backend = "coco-fallback"
-        else:
-            det = _get_det_model()
-            results = det.predict(
-                frame,
-                imgsz=imgsz,
-                conf=float(_CFG["object_conf"]),
-                classes=[_COCO_BOTTLE, _COCO_CUP, _COCO_WINE],
-                verbose=False,
-            )
-            parsed = _parse_coco(results[0], frame_area)
-            backend = "coco"
+                backend = "coco"
     except Exception as exc:
         logger.warning("복약 객체 검출 실패: %s", exc)
         parsed = {"pills": [], "waters": [], "raw": []}

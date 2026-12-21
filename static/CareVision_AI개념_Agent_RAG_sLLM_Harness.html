@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Agent · RAG · sLLM · Harness — 개념 정리</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --line: #2a3a4f;
+      --text: #e8eef6;
+      --muted: #8fa3b8;
+      --accent: #3d9cf0;
+      --ok: #3ecf8e;
+      --warn: #f0b429;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+      background: #0f1419;
+      color: var(--text);
+      line-height: 1.7;
+    }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 1.2rem;
+      margin-bottom: 1.5rem;
+    }
+    h1 { font-size: 1.6rem; margin: 0 0 0.4rem; letter-spacing: -0.02em; }
+    .meta { color: var(--muted); font-size: 0.92rem; }
+    h2 {
+      font-size: 1.28rem;
+      margin: 2rem 0 0.8rem;
+      padding-left: 0.65rem;
+      border-left: 3px solid var(--accent);
+      page-break-after: avoid;
+      page-break-before: always;
+    }
+    h2:first-of-type { page-break-before: auto; }
+    h3 {
+      font-size: 1.05rem;
+      margin: 1.25rem 0 0.5rem;
+      color: #c5d4e8;
+      page-break-after: avoid;
+    }
+    p, li { color: #d0dae6; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+      margin: 0.8rem 0;
+      page-break-inside: avoid;
+    }
+    .lead {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+      margin: 0.6rem 0 1.2rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.6rem 0 1rem;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 0.5rem 0.65rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #243044; color: #b8cce0; }
+    code {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.84em;
+      background: #0d1520;
+      color: #9ed0ff;
+      padding: 0.1em 0.38em;
+      border-radius: 4px;
+    }
+    .flow {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.78rem;
+      white-space: pre;
+      background: #0d1520;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      color: #b8d4f0;
+      page-break-inside: avoid;
+      line-height: 1.45;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 0.74rem;
+      padding: 0.12rem 0.48rem;
+      border-radius: 999px;
+      font-weight: 600;
+      margin-right: 0.3rem;
+      background: rgba(61, 156, 240, 0.15);
+      color: var(--accent);
+    }
+    .ok { background: rgba(62, 207, 142, 0.15); color: var(--ok); }
+    .toc a { color: var(--accent); text-decoration: none; }
+    .toc li { margin: 0.28rem 0; }
+    .foot {
+      margin-top: 2.2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    @media print {
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .wrap { padding: 0.4rem 0; }
+      h2 { page-break-before: always; }
+      h2.first { page-break-before: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>AI Agent · RAG · sLLM · Harness</h1>
+      <p class="meta">
+        처음 보는 사람을 위한 개념 정리 · CareVision 어시스턴트 맥락 포함<br />
+        작성일: 2026-07-31
+      </p>
+    </header>
+
+    <div class="lead">
+      <span class="tag">개념 가이드</span>
+      <span class="tag ok">4가지</span>
+      <p style="margin:0.55rem 0 0">
+        이 문서는 <b>AI 에이전트</b>, <b>RAG</b>, <b>sLLM</b>, <b>하네스(Harness)</b> 네 가지가
+        각각 무엇을 의미하는지, 왜 쓰는지, 서로 어떻게 다른지를 자세히 설명합니다.
+        마지막에 CareVision 보호자 어시스턴트에서 어떻게 쓰이는지도 짧게 연결합니다.
+      </p>
+    </div>
+
+    <h2 class="first" style="page-break-before:auto;border-left-color:#3d9cf0">목차</h2>
+    <ol class="toc">
+      <li>네 가지를 한눈에 보는 그림</li>
+      <li>AI 에이전트 (AI Agent)</li>
+      <li>RAG (Retrieval-Augmented Generation)</li>
+      <li>sLLM (Small Language Model)</li>
+      <li>하네스 (Harness)</li>
+      <li>네 가지가 맞물리는 방식</li>
+      <li>CareVision에서의 적용</li>
+    </ol>
+
+    <h2>1. 네 가지를 한눈에 보는 그림</h2>
+    <p>
+      네 개념은 “비슷한 말”이 아니라 <b>역할이 다른 레이어</b>입니다.
+      한 제품 안에서는 보통 아래처럼 함께 쓰입니다.
+    </p>
+    <div class="flow">보호자(사용자) 질문
+        │
+        ▼
+┌───────────── Harness (통제·안전·로그) ─────────────┐
+│                                                    │
+│   ┌────────── AI Agent (계획·도구 선택 루프) ────┐ │
+│   │                                              │ │
+│   │   ┌─ RAG ──────────┐   ┌─ Tools ──────────┐ │ │
+│   │   │ 문서/매뉴얼 검색 │   │ 상태 API 조회 등  │ │ │
+│   │   └───────┬────────┘   └────────┬─────────┘ │ │
+│   │           └──────────┬──────────┘           │ │
+│   │                      ▼                      │ │
+│   │              sLLM (말 만들기)                 │ │
+│   └──────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────┘</div>
+    <table>
+      <tr><th>개념</th><th>한 줄로</th><th>비유</th></tr>
+      <tr><td>AI Agent</td><td>목표를 위해 도구를 골라 반복 행동</td><td>일을 진행하는 담당자</td></tr>
+      <tr><td>RAG</td><td>관련 문서를 찾아 붙여 보고 답함</td><td>오픈북 시험</td></tr>
+      <tr><td>sLLM</td><td>작고 가벼운 언어 모델</td><td>로컬/저비용 두뇌</td></tr>
+      <tr><td>Harness</td><td>에이전트를 안전하게 돌리는 틀</td><td>안전벨트·시험 장치</td></tr>
+    </table>
+
+    <h2>2. AI 에이전트 (AI Agent)</h2>
+
+    <h3>2.1 이게 무엇인가</h3>
+    <p>
+      일반 챗봇은 질문을 받으면 <b>한 번 답하고 끝</b>인 경우가 많습니다.
+      AI 에이전트는 목표를 받으면, 사람이 일하듯이
+      <b>생각하고 → 행동하고 → 결과를 보고 → 다시 생각</b>하는 과정을 반복합니다.
+    </p>
+    <p>예를 들어 “지금 어르신 복약 상태 알려줘”라고 하면 에이전트는 대략 이렇게 움직입니다.</p>
+    <ol>
+      <li>목표가 “복약 상태 파악”임을 이해한다</li>
+      <li>필요한 정보가 무엇인지 정한다 (스케줄, 오늘 복용 여부, 최근 알림 등)</li>
+      <li><b>도구(Tools)</b>를 쓴다 (상태 API 조회, 문서 검색 등)</li>
+      <li>도구가 준 결과를 보고 답을 만든다</li>
+      <li>정보가 부족하면 다른 도구를 한 번 더 쓸 수 있다</li>
+    </ol>
+    <p>
+      즉 에이전트의 본질은 “문장을 예쁘게 쓰는 AI”만이 아니라,
+      <b>목표를 향해 환경을 조회·조작하는 루프</b>입니다.
+    </p>
+
+    <h3>2.2 왜 “에이전트”라고 부르나</h3>
+    <p>
+      에이전트(agent)는 원래 “대리인”이라는 뜻입니다.
+      사용자를 대신해 상황을 파악하고, 필요하면 행동까지 취하는 존재라는 의미로 씁니다.
+    </p>
+    <p>소프트웨어에서 에이전트라고 부를 때 보통 아래가 함께 있습니다.</p>
+    <table>
+      <tr><th>구성</th><th>하는 일</th><th>비유</th></tr>
+      <tr><td>두뇌 (LLM / sLLM)</td><td>계획, 판단, 말 만들기</td><td>사람 머리</td></tr>
+      <tr><td>도구 (Tools)</td><td>API 호출, DB 조회, 파일 읽기</td><td>손과 발</td></tr>
+      <tr><td>기억 (Memory)</td><td>대화·작업 맥락 유지</td><td>단기 기억</td></tr>
+      <tr><td>루프 (Loop)</td><td>관찰 → 행동 → 재판단 반복</td><td>일하는 습관</td></tr>
+    </table>
+    <p>
+      도구가 없으면 “말만 하는 AI”에 가깝고,
+      도구가 있어도 한 번만 호출하고 끝나면 “함수 한 번 실행”에 가깝습니다.
+      에이전트는 <b>여러 번 도구를 골라 쓰며 목표에 접근</b>합니다.
+    </p>
+
+    <h3>2.3 일반 챗봇과의 차이</h3>
+    <table>
+      <tr><th></th><th>일반 챗봇</th><th>AI 에이전트</th></tr>
+      <tr><td>입력</td><td>질문</td><td>목표 (질문 + 해야 할 일)</td></tr>
+      <tr><td>과정</td><td>바로 답변 생성</td><td>계획 → 도구 → 관찰 → 재계획</td></tr>
+      <tr><td>외부 세계</td><td>보통 모름</td><td>API·문서·장치 상태를 조회/조작</td></tr>
+      <tr><td>실패 시</td><td>“모르겠다”로 끝</td><td>다른 방법으로 재시도 가능</td></tr>
+      <tr><td>위험성</td><td>잘못된 말</td><td>잘못된 <b>행동</b>까지 가능</td></tr>
+    </table>
+    <p>
+      그래서 에이전트는 강력하지만, 뒤에서 설명할 <b>하네스(통제 틀)</b>가 더 중요해집니다.
+    </p>
+
+    <h3>2.4 오해하기 쉬운 점</h3>
+    <ul>
+      <li>“에이전트 = 무조건 거대한 모델”이 아닙니다. 작은 모델(sLLM)로도 에이전트를 만들 수 있습니다.</li>
+      <li>“에이전트 = RAG”도 아닙니다. RAG는 지식을 가져오는 <b>방법</b>이고, 에이전트는 그 방법을 포함해 도구를 쓰는 <b>진행자</b>입니다.</li>
+      <li>모든 제품에 에이전트가 필요한 것은 아닙니다. 단순 FAQ는 챗봇+RAG만으로도 충분할 수 있습니다.</li>
+    </ul>
+
+    <h2>3. RAG (Retrieval-Augmented Generation)</h2>
+
+    <h3>3.1 이름 풀이</h3>
+    <ul>
+      <li><b>Retrieval</b> — 검색해서 가져오기</li>
+      <li><b>Augmented</b> — (답을) 보강하다</li>
+      <li><b>Generation</b> — 언어 모델이 문장을 생성하기</li>
+    </ul>
+    <p>
+      풀어 쓰면
+      <b>“먼저 관련 자료를 찾아 붙인 다음, 그걸 보고 답하게 만들기”</b>
+      입니다.
+    </p>
+
+    <h3>3.2 왜 필요한가</h3>
+    <p>언어 모델은 학습 때 본 지식을 압축해 가지고 있습니다. 그런데 한계가 있습니다.</p>
+    <ul>
+      <li>회사·프로젝트 <b>내부 매뉴얼</b>은 모름</li>
+      <li><b>어제 바뀐 설정</b>이나 최신 운영 규칙은 모름</li>
+      <li>확실하지 않으면 <b>그럴듯하게 지어낼 수 있음</b> (환각, hallucination)</li>
+    </ul>
+    <p>
+      그래서 “모델 머릿속만 믿지 말고,
+      <b>믿을 문서를 옆에 두고 읽게 하자</b>”가 RAG입니다.
+    </p>
+    <div class="card">
+      <p style="margin:0"><b>비유</b></p>
+      <ul style="margin-bottom:0">
+        <li>그냥 LLM: 암기만 하고 시험장에 들어간 학생</li>
+        <li>RAG: 시험 중에 <b>해당 챕터만 펼쳐 보고</b> 답하는 오픈북 학생</li>
+      </ul>
+    </div>
+
+    <h3>3.3 동작 순서</h3>
+    <ol>
+      <li>
+        <b>지식 준비 (인덱싱)</b><br />
+        매뉴얼·FAQ·운영 가이드를 적당한 길이로 자릅니다 (청크).
+        나중에 찾기 쉽게 저장합니다.
+      </li>
+      <li>
+        <b>질문 들어옴</b><br />
+        예: “낙상 알림 오면 어떻게 해야 해?”
+      </li>
+      <li>
+        <b>검색 (Retrieve)</b><br />
+        질문과 비슷한 문단을 지식 저장소에서 찾고, 상위 몇 개만 고릅니다.
+      </li>
+      <li>
+        <b>보강 (Augment)</b><br />
+        찾은 문단을 프롬프트에 같이 넣고 “이 문서 내용만 근거로 답해”라고 시킵니다.
+      </li>
+      <li>
+        <b>생성 (Generate)</b><br />
+        모델이 문서 + 질문을 보고 답변을 작성합니다.
+        잘 만든 시스템은 출처도 함께 보여 줍니다.
+      </li>
+    </ol>
+
+    <h3>3.4 RAG가 만능은 아닌 이유</h3>
+    <ul>
+      <li>문서가 없거나 잘못되어 있으면 답도 나빠집니다.</li>
+      <li>검색이 빗나가면 엉뚱한 근거로 답할 수 있습니다.</li>
+      <li>
+        “지금 이 순간 낙상 여부”처럼 <b>실시간 상태</b>는 매뉴얼 검색만으로 부족합니다.
+        이때는 API·센서 같은 <b>도구</b>가 필요합니다.
+      </li>
+    </ul>
+    <table>
+      <tr><th>수단</th><th>잘 맞는 정보</th></tr>
+      <tr><td>RAG</td><td>오래 가는 지식 — 매뉴얼, 정책, 사용 설명</td></tr>
+      <tr><td>도구 / API</td><td>지금 이 순간의 상태 — 센서, 스케줄, 알림</td></tr>
+      <tr><td>에이전트</td><td>둘을 상황에 맞게 골라 쓰는 지휘</td></tr>
+    </table>
+
+    <h3>3.5 검색 방식에 대해</h3>
+    <p>
+      산업계에서 RAG라고 하면 보통 임베딩(문장을 숫자 벡터로) + 벡터 DB를 떠올립니다.
+      다만 RAG의 핵심은 “벡터 DB를 썼다”가 아니라
+      <b>“생성 전에 관련 근거를 붙였다”</b>는 점입니다.
+      키워드 검색, BM25, 하이브리드 검색도 RAG 파이프라인의 검색 단계로 쓸 수 있습니다.
+    </p>
+
+    <h2>4. sLLM (Small Language Model)</h2>
+
+    <h3>4.1 이게 무엇인가</h3>
+    <p>
+      LLM(Large Language Model)은 파라미터(학습된 연결 수)가 매우 큰 언어 모델입니다.
+      <b>sLLM</b>(또는 <b>SLM</b>, Small Language Model)은 그보다
+      <b>작고 가벼운 언어 모델</b>을 가리킵니다.
+    </p>
+    <p>
+      정확한 숫자 기준은 업계마다 조금씩 다르지만, 감각적으로는 다음과 같습니다.
+    </p>
+    <ul>
+      <li>대형 LLM: 클라우드 API로 쓰는 최상위급 모델</li>
+      <li>sLLM: 수억~수십억 파라미터대, 노트북·미니PC·엣지 기기에서 돌리려는 모델</li>
+    </ul>
+    <p>
+      표기가 <code>sLLM</code> / <code>SLM</code>으로 섞여 쓰이는데, 뜻은 같은 계열입니다.
+    </p>
+
+    <h3>4.2 왜 작은 모델을 쓰나</h3>
+    <table>
+      <tr><th>장점</th><th>설명</th></tr>
+      <tr><td>비용</td><td>API 과금·서버비 부담이 상대적으로 적음</td></tr>
+      <tr><td>속도</td><td>짧은 답·분류·요약에 반응이 빠른 편</td></tr>
+      <tr><td>프라이버시</td><td>데이터를 외부로 안 보내고 로컬에서 처리 가능</td></tr>
+      <tr><td>오프라인</td><td>인터넷 없이도 일부 기능 가능</td></tr>
+      <tr><td>특화</td><td>좁은 업무(안내, 로그 요약)에 맞추면 실용적</td></tr>
+    </table>
+    <table>
+      <tr><th>한계</th><th>설명</th></tr>
+      <tr><td>복잡한 추론</td><td>긴 논리·미묘한 판단은 대형 모델보다 약할 수 있음</td></tr>
+      <tr><td>지식 폭</td><td>일반 상식·넓은 도메인에서 상대적으로 좁을 수 있음</td></tr>
+      <tr><td>환각</td><td>작다고 환각이 없는 것은 아님 → RAG·도구로 보완</td></tr>
+      <tr><td>하드웨어</td><td>“작다”여도 다른 무거운 AI와 동시에 돌리면 발열·렉 가능</td></tr>
+    </table>
+
+    <h3>4.3 큰 모델 vs sLLM을 언제 고르나</h3>
+    <ul>
+      <li><b>큰 모델</b>: 복잡한 상담, 긴 문서 분석, 고난도 추론</li>
+      <li><b>sLLM</b>: 짧은 안내, 상태 요약, 의도 분류, 온디바이스/로컬 응답</li>
+      <li><b>하이브리드</b>: 평소엔 sLLM, 어려우면 큰 모델로 넘김</li>
+    </ul>
+    <p>
+      돌봄 모니터링처럼 “지금 상태 짧게 알려줘” 유형의 업무에는
+      <b>sLLM + RAG + 도구</b> 조합이 잘 맞는 경우가 많습니다.
+    </p>
+
+    <h3>4.4 오해하기 쉬운 점</h3>
+    <ul>
+      <li>sLLM은 “에이전트의 반대말”이 아닙니다. 에이전트의 <b>두뇌</b>로 sLLM을 쓸 수 있습니다.</li>
+      <li>sLLM을 쓴다고 RAG가 필요 없어지는 것도 아닙니다. 오히려 작은 모델일수록 근거 문서가 더 도움이 됩니다.</li>
+      <li>“로컬 = 무조건 안전”도 아닙니다. 프롬프트 주입·과도한 도구 권한 같은 문제는 별도로 막아야 합니다. (하네스)</li>
+    </ul>
+
+    <h2>5. 하네스 (Harness)</h2>
+
+    <h3>5.1 일상 단어에서 오는 의미</h3>
+    <p>
+      Harness는 원래 안전벨트·작업용 하네스처럼,
+      위험한 힘을 쓸 때 <b>몸을 고정하고 통제하는 장비</b>를 말합니다.
+    </p>
+    <p>
+      소프트웨어·AI에서도 비슷합니다.
+      모델이나 에이전트를 그냥 풀어놓지 않고,
+      <b>안전하게·반복 가능하게·관찰 가능하게</b> 돌리도록 감싸는
+      실행·통제 틀을 하네스라고 부릅니다.
+    </p>
+    <p>
+      전통 소프트웨어에서는 “test harness”라는 말로,
+      프로그램을 반복 실행하고 결과를 재는 시험 장치를 이렇게 불렀습니다.
+      요즘 AI에서는 <b>agent harness</b>라는 표현이 자주 쓰입니다.
+    </p>
+
+    <h3>5.2 왜 필요한가</h3>
+    <p>에이전트에게 도구를 주면 이런 일이 생길 수 있습니다.</p>
+    <ul>
+      <li>도구를 끝없이 호출해 서버가 과부하됨</li>
+      <li>쓰면 안 되는 동작(설정 삭제, 임의 상태 변경)을 실행함</li>
+      <li>같은 질문을 짧은 시간에 수백 번 넣어 시스템을 마비시킴</li>
+      <li>의료처럼 민감한 영역에서 단정적인 잘못된 조언을 함</li>
+      <li>나중에 “왜 그렇게 답했는지” 추적이 안 됨</li>
+    </ul>
+    <p>
+      하네스는 이런 문제를 줄이기 위한
+      <b>울타리 + 계기판 + 블랙박스</b>입니다.
+    </p>
+
+    <h3>5.3 하네스가 보통 하는 일</h3>
+    <ol>
+      <li>
+        <b>권한 통제</b><br />
+        어떤 도구를 쓸 수 있는지 허용 목록을 둡니다.
+        읽기만 허용할지, 쓰기(상태 변경)도 허용할지 나눕니다.
+      </li>
+      <li>
+        <b>루프 제한</b><br />
+        한 질문에 도구를 최대 N번만 쓰게 하고, 시간 초과·재시도 횟수를 제한합니다.
+      </li>
+      <li>
+        <b>속도 제한 (Rate limit)</b><br />
+        분당 요청 횟수를 제한해 남용·폭주를 막습니다.
+      </li>
+      <li>
+        <b>가드레일</b><br />
+        “진단·처방 대체가 아니다”, “위급 시 119” 같은 고지를 붙이거나,
+        위험 행동 전에 사람 승인을 요구할 수 있습니다.
+      </li>
+      <li>
+        <b>관찰·감사 로그</b><br />
+        어떤 질문 → 어떤 도구 → 어떤 근거로 답했는지 기록합니다.
+      </li>
+      <li>
+        <b>평가(Eval)와의 연결</b><br />
+        같은 질문을 반복해 성공률을 재는 시험대로 쓸 수 있습니다.
+      </li>
+    </ol>
+
+    <h3>5.4 에이전트와 하네스의 관계</h3>
+    <table>
+      <tr><th></th><th>역할</th><th>비유</th></tr>
+      <tr><td>에이전트</td><td>무엇을 할지 정하고 도구를 씀</td><td>배우 / 담당자</td></tr>
+      <tr><td>하네스</td><td>권한·길이·로그·안전을 통제</td><td>무대 장치·안전선·카메라</td></tr>
+    </table>
+    <p>
+      에이전트가 똑똑해도 하네스가 없으면 위험할 수 있고,
+      하네스만 있고 에이전트가 없으면 잠긴 API 상자에 가깝습니다.
+      둘은 세트로 보는 것이 좋습니다.
+    </p>
+
+    <h2>6. 네 가지가 맞물리는 방식</h2>
+    <p>처음 보는 사람은 역할을 이렇게 기억하면 됩니다.</p>
+    <ol>
+      <li><b>에이전트</b> — 무엇을 조회·실행할지 정하는 진행자</li>
+      <li><b>RAG</b> — 믿을 문서를 찾아 옆에 두는 오픈북</li>
+      <li><b>sLLM</b> — 그 재료로 말을 만드는 작은 언어 엔진</li>
+      <li><b>하네스</b> — 과하게/위험하게 못 하게 묶는 안전·운영 틀</li>
+    </ol>
+    <div class="flow">질문
+  → Harness가 “이번 요청 허용인가?” 검사
+  → Agent가 계획: 문서가 필요? 실시간 상태가 필요?
+  → RAG로 매뉴얼 검색 / Tools로 상태 조회
+  → sLLM이 재료를 보고 쉬운 말로 답변
+  → Harness가 disclaimer·로그 처리 후 응답</div>
+    <div class="card">
+      <p style="margin:0 0 0.4rem"><b>한 문장 요약(네 줄)</b></p>
+      <ul style="margin:0">
+        <li>Agent 없이 Tools만 있으면: 사람이 직접 API를 고르는 것과 비슷</li>
+        <li>RAG 없이 Agent만 있으면: 최신/내부 문서 근거가 약해질 수 있음</li>
+        <li>sLLM 없이 규칙만 있으면: 답은 가능하지만 말투·유연성이 떨어짐</li>
+        <li>Harness 없이 Agent만 있으면: 빠르지만 통제·추적이 어려움</li>
+      </ul>
+    </div>
+
+    <h2>7. CareVision에서의 적용</h2>
+    <p>
+      CareVision의 카메라 낙상·복약 감지는 <b>비전 AI</b>입니다.
+      네 개념은 그 위에 올린 <b>보호자 어시스턴트 레이어</b>에 적용되어 있습니다.
+    </p>
+    <table>
+      <tr><th>개념</th><th>CareVision에서의 위치</th></tr>
+      <tr>
+        <td>Agent</td>
+        <td><code>assistant/agent.py</code>, <code>assistant/tools.py</code> — 낙상/복약/이벤트/스케줄 도구 호출</td>
+      </tr>
+      <tr>
+        <td>RAG</td>
+        <td><code>assistant/rag.py</code> + <code>knowledge/*.md</code> — 낙상·복약·운영 안내 검색</td>
+      </tr>
+      <tr>
+        <td>sLLM</td>
+        <td><code>assistant/sllm.py</code> + Ollama (예: qwen2.5:1.5b). 없으면 규칙 폴백</td>
+      </tr>
+      <tr>
+        <td>Harness</td>
+        <td><code>assistant/harness.py</code> — 스텝 한도, 도구 허용, rate limit, disclaimer, 감사 로그</td>
+      </tr>
+    </table>
+    <p>
+      UI: <code>/guardian</code> 하단 AI 어시스턴트 패널<br />
+      API: <code>POST /api/assistant/chat</code>, <code>GET /api/assistant/status</code><br />
+      설정: <code>assistant_config.json</code>
+    </p>
+    <div class="card">
+      <p style="margin:0">
+        <b>설계 포인트:</b> 비전 프레임 루프 안에 LLM을 넣지 않았습니다.
+        Raspberry Pi에서 낙상 FPS를 지키기 쉽게 하고,
+        필요하면 Ollama를 PC 등 다른 기기에 두고 <code>base_url</code>만 연결하면 됩니다.
+      </p>
+    </div>
+
+    <div class="foot">
+      AI Agent · RAG · sLLM · Harness 개념 정리 · 2026-07-31<br />
+      CareVision 어시스턴트는 돌봄 모니터링 안내용이며 의료 진단·처방을 대체하지 않습니다. 위급 시 119에 연락하세요.
+    </div>
+  </div>
+</body>
+</html>

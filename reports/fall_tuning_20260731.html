@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareVision 낙상 튜닝 (2026-07-31)</title>
+  <style>
+    body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: #f6f7f4; color: #1a1c1a; }
+    .page { max-width: 900px; margin: 0 auto; padding: 32px 20px; }
+    h1 { color: #1f6b4a; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d5d9d2; margin: 12px 0; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #d5d9d2; text-align: left; font-size: 0.92rem; }
+    th { background: #eef2ee; }
+    .up { color: #1f6b4a; font-weight: 700; }
+    .note { margin-top: 14px; padding: 12px; background: #fff8e8; border-left: 4px solid #8a5a10; }
+    .ok { margin-top: 14px; padding: 12px; background: #eef8f2; border-left: 4px solid #1f6b4a; }
+    code { background: #eef2ee; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>낙상 평가 · 튜닝 결과 (2026-07-31)</h1>
+    <p>데이터: Desktop AI Hub Falldown (라벨-영상 쌍 53개) · 엔진: YOLOv8n-Pose + fall_logic</p>
+
+    <h2>동일 5개 영상 비교</h2>
+    <table>
+      <thead>
+        <tr><th>지표</th><th>이전 tuned_final</th><th>이번 채택</th><th>변화</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Precision</td><td>100.0%</td><td>100.0%</td><td class="up">유지</td></tr>
+        <tr><td>Recall</td><td>80.0%</td><td>80.0%</td><td>유지</td></tr>
+        <tr><td>F1</td><td>88.9%</td><td>88.9%</td><td class="up">유지</td></tr>
+        <tr><td>정탐 / 미탐 / 오탐</td><td>4 / 1 / 0</td><td>4 / 1 / 0</td><td>—</td></tr>
+        <tr><td>평균 지연</td><td>2.85s</td><td>1.89s</td><td class="up">−0.96s</td></tr>
+        <tr><td>미탐 영상</td><td>0004 (주저앉음)</td><td>0002 (느린 누움)</td><td>주저앉음 보완</td></tr>
+      </tbody>
+    </table>
+
+    <div class="ok">
+      <strong>이번에 한 일</strong><br />
+      1. 바탕화면 AI Hub 낙상 데이터 53쌍 연결 확인<br />
+      2. GT 구간만 스캔하도록 평가 가속 (<code>start_sec</code>/<code>end_sec</code>, <code>--warm-sec</code>)<br />
+      3. 동영상 경로에 <b>엄격 sit-fall</b> 켜서 예전 미탐 <code>0004</code>를 정탐으로 회복<br />
+      4. Precision 100% 유지 (오탐 0)
+    </div>
+
+    <h2>채택 CFG (VIDEO_CFG)</h2>
+    <ul>
+      <li><code>VIDEO_DETECT_SIT_FALL=True</code></li>
+      <li>SITFALL_HIP=15, SITFALL_DROP=0.36</li>
+      <li>DROP_RATE=40, RAPID_MAX_SECONDS=0.90, DESCENT_MEMORY=3.8</li>
+    </ul>
+
+    <h2>8개 확장 (참고)</h2>
+    <p>리포트: <a href="fall_tuned_final_n8.html">fall_tuned_final_n8.html</a> — 0006~0008은 추가 미탐. 포즈+규칙만으로는 한계.</p>
+
+    <div class="note">
+      <strong>다음 (낙상)</strong><br />
+      · 0002/0006~0008 클립 분석 또는 공개 UR Fall로 보조 분류기<br />
+      · Pi 라이브(<code>LIVE_CFG</code>)에 sit-fall을 넣을지는 오탐 위험을 보고 별도 결정<br />
+      <strong>다음 (복약)</strong> — 요청 시 공개 알약 데이터로 학습 강화
+    </div>
+
+    <p>상세: <a href="fall_tuned_final.html">fall_tuned_final.html</a></p>
+  </div>
+</body>
+</html>

@@ -49,6 +49,11 @@ from medication_service import (
 )
 from pi_camera import open_camera, probe_picamera2
 from vision_analyzer import analyze_frame, reset_detection_state
+from assistant import run_assistant
+from assistant.config import load_assistant_config
+from assistant.rag import reload_index as reload_assistant_rag
+from assistant.sllm import sllm_status
+from assistant.tools import bind_context as bind_assistant_context
 
 logging.basicConfig(
     level=logging.INFO,
@@ -68,8 +73,7 @@ UPLOAD_DIR.mkdir(exist_ok=True)
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
 
 app = FastAPI(title="CareVision", description="노인 돌봄 AI 실시간 모니터링 서버")
-if (STATIC_DIR / "icons").is_dir():
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 EVENTS: list[dict[str, Any]] = []
 SUBS: list[asyncio.Queue] = []
@@ -158,6 +162,33 @@ async def _startup_med_watch() -> None:
         apply_gesture_config(sch.get("detection"))
     except Exception:
         pass
+
+    def _assistant_mark_taken(slot_id: Optional[str] = None, source: str = "assistant") -> dict[str, Any]:
+        sid = slot_id
+        if not sid:
+            st = medication_public_status(get_medication_gesture_status())
+            cur = st.get("current_slot") or {}
+            sid = cur.get("id")
+        if not sid:
+            return {"ok": False, "error": "no_slot"}
+        return mark_taken(str(sid), method=source)
+
+    bind_assistant_context(
+        get_live_status=get_live_status,
+        engine_state=ENGINE_STATE,
+        events=lambda: EVENTS,
+        medication_public_status=medication_public_status,
+        get_medication_gesture_status=get_medication_gesture_status,
+        load_schedule=load_schedule,
+        mark_taken=_assistant_mark_taken,
+        set_force_watch=set_force_watch,
+    )
+    try:
+        n = reload_assistant_rag()
+        logger.info("어시스턴트 RAG 인덱스: %s chunks", n)
+    except Exception:
+        logger.exception("어시스턴트 RAG 로드 실패")
+
     _missed_watch_task = asyncio.create_task(medication_missed_watch_loop())
     logger.info("복약 리마인드·미복용 감시 시작 (30초 주기)")
 
@@ -215,6 +246,8 @@ def apply_device_runtime(cfg: dict[str, Any]) -> None:
         imgsz=int(cfg.get("imgsz") or 480),
         use_track=bool(cfg.get("use_track", False)),
         box_conf=float(cfg.get("box_conf") or 0.16),
+        prefer_hailo=bool(cfg.get("prefer_hailo", True)),
+        hailo_hef=hailo_hef_path(cfg),
     )
 
 
@@ -284,6 +317,7 @@ async def api_info(request: Request) -> dict[str, Any]:
         "monitor": f"{base}/monitor",
         "guardian": f"{base}/guardian",
         "medication": f"{base}/medication",
+        "assistant": f"{base}/api/assistant/chat",
         "location": (cfg.get("hardware") or {}).get("location")
         or cfg.get("location")
         or "거실",
@@ -376,6 +410,28 @@ async def post_config(body: dict[str, Any]) -> dict[str, Any]:
 @app.get("/api/history")
 async def api_history() -> list[dict[str, Any]]:
     return EVENTS[-80:]
+
+
+@app.get("/api/assistant/status")
+async def api_assistant_status() -> dict[str, Any]:
+    cfg = load_assistant_config()
+    return {
+        "enabled": bool(cfg.get("enabled", True)),
+        "sllm": sllm_status(),
+        "rag": {"knowledge_dir": (cfg.get("rag") or {}).get("knowledge_dir")},
+        "harness": cfg.get("harness") or {},
+    }
+
+
+@app.post("/api/assistant/chat")
+async def api_assistant_chat(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    question = str(body.get("question") or body.get("q") or "").strip()
+    history = body.get("history") if isinstance(body.get("history"), list) else None
+    client = request.client.host if request.client else "default"
+    result = await asyncio.to_thread(
+        run_assistant, question, client_id=str(client), history=history
+    )
+    return result
 
 
 @app.get("/api/medication/status")
@@ -512,21 +568,40 @@ def decode_base64_image(image_b64: str) -> Optional[np.ndarray]:
         return None
 
 
+def _run_frame_pipeline(
+    frame: np.ndarray,
+    med_frame: Optional[np.ndarray],
+) -> tuple[bool, list[list[float]], dict[str, Any], dict[str, Any], Optional[dict[str, Any]]]:
+    """Pose + medication in one worker thread (less asyncio hop overhead)."""
+    fall_detected, keypoints_list = analyze_frame(frame)
+    live = get_live_status()
+    people = live.get("people") or []
+    gesture = update_medication_from_people(people, None, med_frame)
+    med_confirm = try_confirm_from_camera(gesture)
+    return fall_detected, keypoints_list, live, gesture, med_confirm
+
+
 async def send_analysis(
     websocket: WebSocket,
     frame: np.ndarray,
     *,
     include_preview: bool = False,
     cfg: Optional[dict[str, Any]] = None,
+    med_frame: Optional[np.ndarray] = None,
+    run_med_objects: bool = True,
 ) -> None:
-    fall_detected, keypoints_list = await asyncio.to_thread(analyze_frame, frame)
-    live = get_live_status()
+    # run_med_objects=False → 알약 YOLO 생략(제스처·object memory만)
+    use_med = frame if run_med_objects else None
+    if med_frame is not None:
+        use_med = med_frame
+
+    fall_detected, keypoints_list, live, gesture, med_confirm = await asyncio.to_thread(
+        _run_frame_pipeline, frame, use_med
+    )
     metrics = live.get("metrics") or {}
     note_fps()
 
     people = live.get("people") or []
-    gesture = await asyncio.to_thread(update_medication_from_people, people, None, frame)
-    med_confirm = await asyncio.to_thread(try_confirm_from_camera, gesture)
     med_status = medication_public_status(gesture)
 
     payload: dict[str, Any] = {
@@ -636,7 +711,16 @@ async def device_capture_loop(websocket: WebSocket, stop_event: asyncio.Event) -
 
     fps = max(1.0, float(cfg.get("fps") or 6.0))
     period = 1.0 / fps
-    logger.info("기기 카메라 시작 — %s fps=%.1f", srcname, fps)
+    preview_every_n = max(1, int(cfg.get("preview_every_n") or 1))
+    med_frame_every_n = max(1, int(cfg.get("med_frame_every_n") or 1))
+    frame_i = 0
+    logger.info(
+        "기기 카메라 시작 — %s target_fps=%.1f preview_every=%d med_every=%d",
+        srcname,
+        fps,
+        preview_every_n,
+        med_frame_every_n,
+    )
     await websocket.send_json(
         {"type": "device_started", "source": srcname, "fps": fps, "imgsz": cfg.get("imgsz")}
     )
@@ -649,8 +733,24 @@ async def device_capture_loop(websocket: WebSocket, stop_event: asyncio.Event) -
                 await asyncio.sleep(0.05)
                 continue
             try:
-                cfg = load_device_config()
-                await send_analysis(websocket, frame, include_preview=True, cfg=cfg)
+                frame_i += 1
+                # 설정 파일 I/O는 매 프레임 하지 않음
+                if frame_i % 30 == 0:
+                    cfg = load_device_config()
+                    apply_device_runtime(cfg)
+                    fps = max(1.0, float(cfg.get("fps") or fps))
+                    period = 1.0 / fps
+                    preview_every_n = max(1, int(cfg.get("preview_every_n") or 1))
+                    med_frame_every_n = max(1, int(cfg.get("med_frame_every_n") or 1))
+                do_preview = frame_i % preview_every_n == 0
+                do_med = frame_i % med_frame_every_n == 0
+                await send_analysis(
+                    websocket,
+                    frame,
+                    include_preview=do_preview,
+                    cfg=cfg,
+                    run_med_objects=do_med,
+                )
             except Exception as exc:
                 logger.exception("기기 프레임 분석 실패: %s", exc)
                 break

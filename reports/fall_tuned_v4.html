@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareVision 성능 리포트</title>
+  <style>
+    :root {
+      --bg: #f6f7f4; --ink: #1a1c1a; --muted: #5c635c;
+      --line: #d5d9d2; --ok: #1f6b4a; --fn: #9b1c1c; --fp: #8a5a10;
+    }
+    body {
+      margin: 0; font-family: "Malgun Gothic", "Noto Sans KR", sans-serif;
+      background: var(--bg); color: var(--ink); line-height: 1.5;
+    }
+    .page { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { margin: 0 0 6px; color: var(--ok); font-size: 1.6rem; }
+    .sub { color: var(--muted); margin: 0 0 20px; }
+    .stats {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+      margin: 18px 0 28px;
+    }
+    .stat {
+      background: #fff; border: 1px solid var(--line); border-radius: 10px;
+      padding: 14px;
+    }
+    .stat strong { display: block; font-size: 1.35rem; }
+    .stat span { color: var(--muted); font-size: 0.85rem; }
+    table {
+      width: 100%; border-collapse: collapse; background: #fff;
+      border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+      font-size: 0.9rem;
+    }
+    th, td { padding: 10px 11px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { background: #eef2ee; }
+    tr.ok td:nth-child(2) { color: var(--ok); font-weight: 700; }
+    tr.fn td:nth-child(2) { color: var(--fn); font-weight: 700; }
+    tr.fp td:nth-child(2) { color: var(--fp); font-weight: 700; }
+    .meta {
+      background: #fff; border: 1px solid var(--line); border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 20px; font-size: 0.88rem; color: var(--muted);
+    }
+    .note {
+      margin-top: 20px; padding: 12px 14px; background: #fff8e8;
+      border-left: 4px solid var(--fp); border-radius: 0 8px 8px 0; font-size: 0.9rem;
+    }
+    @media (max-width: 720px) {
+      .stats { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>CareVision 성능 리포트</h1>
+    <p class="sub">AI Hub 낙상 영상 기준 자동 채점 · 2026-07-31T11:37:13</p>
+
+    <div class="meta">
+      분석 FPS: 10.0 ·
+      리사이즈: 640 ·
+      허용창: 낙상 전 2.0s / 후 8.0s ·
+      영상 수: 8 ·
+      경로: analyze_video_file (video CFG, stop_on_fall)
+    </div>
+
+    <div class="stats">
+      <div class="stat"><strong>100.0%</strong><span>Precision</span></div>
+      <div class="stat"><strong>50.0%</strong><span>Recall</span></div>
+      <div class="stat"><strong>66.7%</strong><span>F1</span></div>
+      <div class="stat"><strong>1.89s</strong><span>평균 감지 지연 (중앙값 1.95s)</span></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><strong>4</strong><span>정탐 (TP)</span></div>
+      <div class="stat"><strong>4</strong><span>미탐 (FN)</span></div>
+      <div class="stat"><strong>0</strong><span>오탐 (FP)</span></div>
+      <div class="stat"><strong>8</strong><span>평가 영상</span></div>
+    </div>
+
+    <h2>영상별 결과</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>영상</th>
+          <th>결과</th>
+          <th>상세</th>
+          <th>정답 구간(초)</th>
+          <th>검출(초)</th>
+          <th>지연(초)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class='ok'><td>FD_In_H11H21H31_0001_20210112_09.mp4</td><td>정탐</td><td>구간 내 검출</td><td>84.8 ~ 86.9</td><td>87.3</td><td>2.50</td></tr><tr class='fn'><td>FD_In_H11H21H31_0002_20201013_10.mp4</td><td>미탐</td><td>낙상 미검출</td><td>241.0 ~ 242.6</td><td>-</td><td>-</td></tr><tr class='ok'><td>FD_In_H11H21H31_0003_20201013_10.mp4</td><td>정탐</td><td>구간 내 검출</td><td>238.9 ~ 240.4</td><td>240.8</td><td>1.95</td></tr><tr class='ok'><td>FD_In_H11H21H31_0004_20201013_16.mp4</td><td>정탐</td><td>구간 내 검출</td><td>254.5 ~ 256.4</td><td>256.1</td><td>1.54</td></tr><tr class='ok'><td>FD_In_H11H21H31_0005_20201013_16.mp4</td><td>정탐</td><td>구간 내 검출</td><td>255.2 ~ 256.5</td><td>256.8</td><td>1.55</td></tr><tr class='fn'><td>FD_In_H11H21H31_0006_20201014_16.mp4</td><td>미탐</td><td>낙상 미검출</td><td>290.7 ~ 292.8</td><td>-</td><td>-</td></tr><tr class='fn'><td>FD_In_H11H21H31_0007_20201015_11.mp4</td><td>미탐</td><td>낙상 미검출</td><td>259.0 ~ 260.7</td><td>-</td><td>-</td></tr><tr class='fn'><td>FD_In_H11H21H31_0008_20201015_11.mp4</td><td>미탐</td><td>낙상 미검출</td><td>256.8 ~ 259.2</td><td>-</td><td>-</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <strong>해석</strong><br />
+      · Precision = TP / (TP+FP) — 울린 경보 중 맞은 비율<br />
+      · Recall = TP / (TP+FN) — 실제 낙상 중 잡은 비율<br />
+      · 지연 = (검출 프레임 − 정답 시작) / fps (정탐만)<br />
+      · 전체 재실행: <code>python evaluate_dataset.py --max-videos N --report reports/baseline.html</code>
+    </div>
+  </div>
+</body>
+</html>

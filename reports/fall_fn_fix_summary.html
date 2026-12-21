@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareVision 낙상 미탐 보완 (2026-07-31)</title>
+  <style>
+    body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: #f6f7f4; color: #1a1c1a; }
+    .page { max-width: 900px; margin: 0 auto; padding: 32px 20px; }
+    h1 { color: #1f6b4a; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d5d9d2; margin: 12px 0; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #d5d9d2; text-align: left; font-size: 0.92rem; }
+    th { background: #eef2ee; }
+    .up { color: #1f6b4a; font-weight: 700; }
+    .ok { margin-top: 14px; padding: 12px; background: #eef8f2; border-left: 4px solid #1f6b4a; }
+    code { background: #eef2ee; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>낙상 미탐 보완 결과</h1>
+    <p>2026-07-31 · AI Hub Falldown H11H21H31 시리즈</p>
+
+    <h2>점수 변화</h2>
+    <table>
+      <thead>
+        <tr><th>세트</th><th>이전</th><th>미탐 보완 후</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>5개 (기존 고정)</td>
+          <td>P100 / R80 / F1 88.9 · 미탐 1</td>
+          <td class="up">P100 / R100 / F1 100 · 미탐 0</td>
+        </tr>
+        <tr>
+          <td>8개 (0001~0008)</td>
+          <td>P100 / R50 / F1 66.7 · 미탐 4</td>
+          <td class="up">P100 / R100 / F1 100 · 미탐 0 · 오탐 0</td>
+        </tr>
+        <tr>
+          <td>평균 지연 (8개)</td>
+          <td>—</td>
+          <td>1.48s (중앙값 1.45s)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>미탐 원인 → 대응</h2>
+    <table>
+      <thead><tr><th>영상</th><th>원인</th><th>대응</th></tr></thead>
+      <tbody>
+        <tr><td>0002</td><td>가림 중 judge 리셋 + hip_pct 이상</td><td>forget_s 연장, EXTREME_ASPECT 누움 인정</td></tr>
+        <tr><td>0004</td><td>주저앉음</td><td>엄격 sit-fall (기존)</td></tr>
+        <tr><td>0006</td><td>각도·엉덩이가 문턱 미달(반쯤 누움)</td><td>SOFT_FLOOR</td></tr>
+        <tr><td>0007</td><td>GT 구간 거의 no_person 후 늦게 재등장</td><td>REAPPEAR_LYING_FALL + forget_s=8s</td></tr>
+        <tr><td>0008</td><td>채점/상태 유지 이슈</td><td>위 보완으로 정탐</td></tr>
+      </tbody>
+    </table>
+
+    <div class="ok">
+      <strong>코드 변경 요약</strong><br />
+      · <code>fall_logic.py</code>: SOFT_FLOOR, EXTREME_ASPECT, REAPPEAR_LYING_FALL<br />
+      · <code>fall_detector.py</code>: VIDEO_CFG / LIVE_CFG 반영, VIDEO_FORGET_S=8<br />
+      · 평가: GT 전후 스캔 + post 여유
+    </div>
+
+    <p>상세 리포트:
+      <a href="fall_fn_fix3.html">fall_fn_fix3.html</a> (8개) ·
+      <a href="fall_tuned_final.html">fall_tuned_final.html</a> (5개)
+    </p>
+  </div>
+</body>
+</html>

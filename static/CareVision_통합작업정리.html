@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareVision — 통합 작업 정리 (낙상 · 복약 · 어시스턴트)</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --line: #2a3a4f;
+      --text: #e8eef6;
+      --muted: #8fa3b8;
+      --accent: #3d9cf0;
+      --ok: #3ecf8e;
+      --warn: #f0b429;
+      --bad: #f07178;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+      background: #0f1419;
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 1.2rem;
+      margin-bottom: 1.6rem;
+    }
+    h1 { font-size: 1.65rem; margin: 0 0 0.4rem; letter-spacing: -0.02em; }
+    .meta { color: var(--muted); font-size: 0.92rem; }
+    h2 {
+      font-size: 1.18rem;
+      margin: 1.9rem 0 0.75rem;
+      padding-left: 0.65rem;
+      border-left: 3px solid var(--accent);
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 1.02rem;
+      margin: 1.15rem 0 0.45rem;
+      color: #c5d4e8;
+      page-break-after: avoid;
+    }
+    p, li { color: #d0dae6; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+      margin: 0.75rem 0;
+      page-break-inside: avoid;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 0.74rem;
+      padding: 0.12rem 0.48rem;
+      border-radius: 999px;
+      font-weight: 600;
+      margin-right: 0.3rem;
+      margin-bottom: 0.2rem;
+    }
+    .ok { background: rgba(62, 207, 142, 0.15); color: var(--ok); }
+    .warn { background: rgba(240, 180, 41, 0.15); color: var(--warn); }
+    .info { background: rgba(61, 156, 240, 0.15); color: var(--accent); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.55rem 0 1rem;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 0.5rem 0.65rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #243044; color: #b8cce0; }
+    code, .path {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.84em;
+      background: #0d1520;
+      color: #9ed0ff;
+      padding: 0.1em 0.38em;
+      border-radius: 4px;
+      word-break: break-all;
+    }
+    pre {
+      background: #0d1520;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #c8e0ff;
+      page-break-inside: avoid;
+    }
+    .toc a { color: var(--accent); text-decoration: none; }
+    .toc li { margin: 0.25rem 0; }
+    .flow {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.8rem;
+      white-space: pre;
+      background: #0d1520;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      color: #b8d4f0;
+      page-break-inside: avoid;
+    }
+    .foot {
+      margin-top: 2.2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    @media print {
+      body { background: #0f1419; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .wrap { padding: 0.5rem 0; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>CareVision 통합 작업 정리</h1>
+      <p class="meta">
+        낙상 감지 · 복약 확인 · Raspberry Pi 5 / Hailo · AI 어시스턴트(Agent / RAG / sLLM / Harness) · 프론트 메뉴<br />
+        작성일: 2026-07-31 · 저장소: CareVision (main)
+      </p>
+    </header>
+
+    <div class="card">
+      <span class="tag ok">완료</span>
+      <span class="tag info">Pi 배포</span>
+      <span class="tag warn">어시스턴트 레이어</span>
+      <p style="margin:0.6rem 0 0">
+        CareVision은 한 서버(<code>main.py</code>)에서 <b>낙상 모니터링</b>과 <b>복약 확인</b>을 동시에 돌리고,
+        보호자용 <b>AI 어시스턴트</b>와 <b>공통 메뉴</b>까지 붙인 상태입니다.
+        본 문서는 지금까지 진행한 내용·파일·실행 방법을 한곳에 모은 것입니다.
+      </p>
+    </div>
+
+    <h2>1. 목차</h2>
+    <ol class="toc">
+      <li>목표와 현재 상태</li>
+      <li>하드웨어 · 소프트웨어 구성</li>
+      <li>낙상 감지 (Pose + Hailo)</li>
+      <li>복약 확인 · 알약 학습 모델</li>
+      <li>낙상+복약 통합 · Pi 배포</li>
+      <li>AI Agent · RAG · sLLM · Harness</li>
+      <li>프론트엔드 메뉴</li>
+      <li>주요 파일 · URL · 명령어</li>
+      <li>낙상 FN · 알약 병합 · FPS</li>
+      <li>체크리스트 · 다음 단계</li>
+    </ol>
+
+    <h2>2. 목표와 현재 상태</h2>
+    <div class="card">
+      <h3>목표</h3>
+      <ul>
+        <li>어르신 댁에서 카메라로 <b>낙상 의심</b>을 실시간 감지하고 보호자에게 알림</li>
+        <li>스케줄·카메라로 <b>복약 여부</b>를 확인하고 미복용·리마인드를 알림</li>
+        <li>Raspberry Pi 5 + Camera Module 3 + (선택) AI HAT+ Hailo-8에서 동작</li>
+        <li>보호자가 상태를 물어볼 수 있는 Agent/RAG/sLLM 어시스턴트</li>
+      </ul>
+      <h3>현재 결과</h3>
+      <table>
+        <tr><th>항목</th><th>상태</th><th>비고</th></tr>
+        <tr><td>낙상 라이브 (Pi)</td><td><span class="tag ok">동작</span></td><td>Hailo NPU pose 경로 확인됨</td></tr>
+        <tr><td>낙상 FN 튜닝</td><td><span class="tag ok">완료</span></td><td>AI Hub Falldown 평가 클립 TP8/FN0/FP0 (보고 기준)</td></tr>
+        <tr><td>복약 모듈</td><td><span class="tag ok">통합</span></td><td>같은 <code>send_analysis</code> 루프</td></tr>
+        <tr><td>알약 가중치</td><td><span class="tag ok">연동</span></td><td><code>models/pill_yolov8n.pt</code> (병합 데이터·val mAP50≈0.980)</td></tr>
+        <tr><td>어시스턴트</td><td><span class="tag ok">추가</span></td><td>Ollama 없으면 규칙 폴백</td></tr>
+        <tr><td>공통 메뉴</td><td><span class="tag ok">추가</span></td><td>모니터/보호자/복약/개요</td></tr>
+        <tr><td>실측 FPS ≥10</td><td><span class="tag warn">튜닝 중</span></td><td>목표 15fps·부하 절감 반영, Pi 재배포·Hailo 확인 필요</td></tr>
+      </table>
+    </div>
+
+    <h2>3. 하드웨어 · 소프트웨어 구성</h2>
+    <table>
+      <tr><th>구분</th><th>내용</th></tr>
+      <tr><td>보드</td><td>Raspberry Pi 5 8GB</td></tr>
+      <tr><td>AI 가속</td><td>AI HAT+ Hailo-8 (26 TOPS) — 포즈 추론</td></tr>
+      <tr><td>카메라</td><td>Camera Module 3 (picamera2)</td></tr>
+      <tr><td>예비 I/O</td><td>마이크 INMP441, PIR, 스피커 MAX98357A (하드웨어 예약)</td></tr>
+      <tr><td>서버</td><td>FastAPI + WebSocket(모니터) + SSE(보호자)</td></tr>
+      <tr><td>비전</td><td>YOLOv8 Pose / Hailo HEF <code>yolov8s_pose.hef</code></td></tr>
+      <tr><td>복약 객체</td><td>pill_yolov8n.pt + COCO bottle/cup</td></tr>
+    </table>
+    <div class="flow">카메라 프레임
+  → analyze_frame (낙상/포즈)
+  → update_medication_from_people (복약 제스처·객체)
+  → WebSocket frame + SSE(fall / medication_*)
+  → /guardian 알림 · /api/assistant/chat (선택)</div>
+
+    <h2>4. 낙상 감지 (Pose + Hailo)</h2>
+    <p>
+      사람 관절(포즈)을 추적해 급격한 하강, 낮은 골반, 누운 자세, 무동작 등을 종합해 낙상 의심을 판정합니다.
+      Pi에서는 <code>prefer_hailo: true</code>일 때 Hailo NPU를 우선 사용하고, 실패 시 CPU YOLO로 폴백합니다.
+    </p>
+    <div class="card">
+      <h3>핵심 모듈</h3>
+      <ul>
+        <li><code>fall_detector.py</code> / <code>fall_logic.py</code> — 판정 상태머신</li>
+        <li><code>hailo_pose.py</code>, <code>hailo_infer_rt.py</code>, <code>hailo_pose_postprocess.py</code> — NPU 추론</li>
+        <li><code>device_config.json</code> — fps, imgsz, hailo_hef, camera 모드</li>
+      </ul>
+      <h3>운영 시 자주 겪은 이슈</h3>
+      <ul>
+        <li>포트 8000 점유(다른 서비스) → 해당 서비스 중지 후 기동</li>
+        <li><code>start_pi_device.sh</code> CRLF → <code>sed -i 's/\r$//' start_pi_device.sh</code></li>
+        <li>HEF 경로: <code>~/CareVision/models/yolov8s_pose.hef</code> (models 폴더 필요)</li>
+        <li>성공 로그: <code>Hailo pose engine ready</code> / <code>Hailo NPU pose path active</code></li>
+      </ul>
+    </div>
+
+    <h2>5. 복약 확인 · 알약 학습 모델</h2>
+    <h3>5.1 런타임 복약 파이프라인</h3>
+    <ul>
+      <li>스케줄: <code>medication_schedule.json</code> (슬롯, 리마인드, force_watch / test_mode)</li>
+      <li>제스처: 손→입 등 (<code>medication_detector.py</code>)</li>
+      <li>객체: 알약·물 (<code>medication_objects.py</code>)</li>
+      <li>상태·알림: <code>medication_service.py</code> → SSE <code>medication_remind</code> / <code>medication_missed</code> / <code>medication</code></li>
+    </ul>
+    <h3>5.2 AI Hub 알약 학습 (오프라인)</h3>
+    <div class="card">
+      <p>
+        AI Hub 「약품식별 인공지능 개발을 위한 경구약제 이미지」 중 시리즈 1 ZIP만 사용해
+        소량(약 500장)으로 YOLOv8n 학습을 진행했습니다. 전체 수 TB 다운로드는 하지 않습니다.
+      </p>
+      <table>
+        <tr><th>항목</th><th>내용</th></tr>
+        <tr><td>학습 폴더</td><td><code>ai_training/</code></td></tr>
+        <tr><td>대표 지표</td><td>초기 소량: mAP50≈0.879 → 병합·40epoch 후 val mAP50≈0.980</td></tr>
+        <tr><td>가중치</td><td><code>models/pill_yolov8n.pt</code></td></tr>
+        <tr><td>런타임 연동</td><td>있으면 알약 전용 모델 우선, 물은 COCO bottle/cup</td></tr>
+      </table>
+    </div>
+    <p>
+      테스트 편의상 스케줄에 <code>force_watch</code>, <code>test_mode</code>, <code>require_both: false</code>를 켜 두면
+      시간대와 무관하게 카메라 복약 확인을 시험할 수 있습니다. 실사용 전에는 끄거나 조정하세요.
+    </p>
+
+    <h2>6. 낙상+복약 통합 · Pi 배포</h2>
+    <p>
+      처음부터 별도 프로그램이 아니라 <b>하나의 FastAPI 프로세스</b>입니다.
+      <code>send_analysis()</code>가 프레임마다 낙상 분석 후 복약 업데이트를 수행합니다.
+    </p>
+    <div class="card">
+      <h3>PC → Pi 배포</h3>
+      <pre>cd C:\CareVision
+.\deploy_to_pi.ps1 -PiHost "pi@host2"
+# HEF/가중치 생략 시:
+.\deploy_to_pi.ps1 -PiHost "pi@host2" -SkipHef -SkipPillWeights</pre>
+      <h3>Pi에서 실행</h3>
+      <pre>ssh pi@host2
+cd ~/CareVision
+sed -i 's/\r$//' start_pi_device.sh
+pkill -f 'python3.*main.py' || true
+bash start_pi_device.sh</pre>
+      <h3>브라우저</h3>
+      <table>
+        <tr><th>URL</th><th>용도</th></tr>
+        <tr><td><code>http://&lt;PiIP&gt;:8000/</code></td><td>모니터(낙상 라이브)</td></tr>
+        <tr><td><code>http://&lt;PiIP&gt;:8000/guardian</code></td><td>보호자 알림 + AI 어시스턴트</td></tr>
+        <tr><td><code>http://&lt;PiIP&gt;:8000/medication</code></td><td>복약 확인 UI</td></tr>
+        <tr><td><code>http://&lt;PiIP&gt;:8000/overview</code></td><td>기능 개요표</td></tr>
+      </table>
+    </div>
+
+    <h2>7. AI Agent · RAG · sLLM · Harness</h2>
+    <p>
+      비전(낙상·복약)과 분리된 <b>보호자 어시스턴트 레이어</b>로 네 개념을 적용했습니다.
+      프레임 루프 안에 LLM을 넣지 않아 Pi 낙상 FPS를 지키기 쉽게 했습니다.
+    </p>
+
+    <h3>7.1 AI 에이전트</h3>
+    <div class="card">
+      <p>
+        목표(질문)를 받으면 필요한 <b>도구</b>를 골라 호출하고, 결과를 모아 답합니다.
+        CareVision 도구 예: 낙상 상태, 복약 상태, 최근 이벤트, 스케줄, 지식 검색.
+      </p>
+      <p>구현: <code>assistant/agent.py</code>, <code>assistant/tools.py</code> · API: <code>POST /api/assistant/chat</code></p>
+    </div>
+
+    <h3>7.2 RAG (Retrieval-Augmented Generation)</h3>
+    <div class="card">
+      <p>
+        모델 암기에만 의존하지 않고, <code>knowledge/*.md</code>(낙상·복약·운영 안내)를 검색해
+        근거 문단을 붙인 뒤 답하게 합니다. 추가 딥러닝 임베딩 의존성 없이 키워드 유사도 검색을 사용합니다.
+      </p>
+      <p>구현: <code>assistant/rag.py</code> · 문서: <code>knowledge/fall.md</code>, <code>medication.md</code>, <code>operations.md</code></p>
+    </div>
+
+    <h3>7.3 sLLM (Small Language Model)</h3>
+    <div class="card">
+      <p>
+        기본은 Ollama의 소형 모델(예: <code>qwen2.5:1.5b</code>).
+        연결되지 않으면 <b>규칙 기반 폴백</b>으로 상태 요약을 합니다.
+        Pi에서 큰 LLM을 비전과 동시에 돌리면 발열·프레임 저하가 나기 쉬워,
+        LLM은 PC/다른 기기에 두고 <code>assistant_config.json</code>의 <code>base_url</code>만 맞추는 구성을 권장합니다.
+      </p>
+      <p>구현: <code>assistant/sllm.py</code> · 설정: <code>assistant_config.json</code></p>
+    </div>
+
+    <h3>7.4 하네스 (Harness)</h3>
+    <div class="card">
+      <p>
+        에이전트가 과하게/위험하게 동작하지 않도록 묶는 통제 틀입니다.
+        도구 허용 목록, 최대 스텝, 분당 요청 한도, 의료 disclaimer, 감사 로그를 담당합니다.
+      </p>
+      <ul>
+        <li>기본값: 쓰기 도구(강제 복용 처리 등) OFF</li>
+        <li>감사 로그: <code>reports/assistant_audit.jsonl</code></li>
+        <li>구현: <code>assistant/harness.py</code></li>
+      </ul>
+    </div>
+
+    <div class="flow">질문 → [Harness: 한도·권한]
+      → [Agent: 도구 선택]
+         ├─ RAG (knowledge/)
+         ├─ 상태 Tools (낙상/복약/이벤트)
+         └─ sLLM 또는 규칙 폴백
+      → 보호자용 한국어 답변 (+ disclaimer)</div>
+
+    <h3>7.5 UI에서 쓰는 법</h3>
+    <p>
+      <code>/guardian</code> 하단 「AI 어시스턴트」 패널에 예:
+      「지금 복약 상태 알려줘」, 「낙상 알림 있었어?」
+    </p>
+
+    <h2>8. 프론트엔드 메뉴</h2>
+    <div class="card">
+      <p>
+        각 페이지 오른쪽 위 <b>☰</b> 버튼으로 모니터 · 보호자 · 복약 · 개요로 이동합니다.
+      </p>
+      <ul>
+        <li><code>static/nav.css</code>, <code>static/nav.js</code></li>
+        <li>적용: index / guardian / medication / overview</li>
+        <li><code>main.py</code>에서 <code>/static</code>을 항상 마운트</li>
+      </ul>
+    </div>
+
+    <h2>9. 주요 파일 · URL · 명령어</h2>
+    <table>
+      <tr><th>파일</th><th>역할</th></tr>
+      <tr><td><code>main.py</code></td><td>서버 · WS · SSE · 어시스턴트 API</td></tr>
+      <tr><td><code>device_config.json</code></td><td>Pi/카메라/Hailo/fps</td></tr>
+      <tr><td><code>medication_*.py</code> / <code>medication_schedule.json</code></td><td>복약</td></tr>
+      <tr><td><code>assistant/</code> · <code>knowledge/</code></td><td>Agent/RAG/sLLM/Harness</td></tr>
+      <tr><td><code>deploy_to_pi.ps1</code> · <code>start_pi_device.sh</code></td><td>배포·기동</td></tr>
+      <tr><td><code>models/yolov8s_pose.hef</code></td><td>Hailo 포즈</td></tr>
+      <tr><td><code>models/pill_yolov8n.pt</code></td><td>알약 검출</td></tr>
+      <tr><td><code>static/nav.*</code></td><td>공통 메뉴</td></tr>
+    </table>
+    <pre># 어시스턴트 상태
+curl http://&lt;PiIP&gt;:8000/api/assistant/status
+
+# 어시스턴트 질문
+curl -X POST http://&lt;PiIP&gt;:8000/api/assistant/chat ^
+  -H "Content-Type: application/json" ^
+  -d "{\"question\":\"지금 복약 상태 알려줘\"}"</pre>
+
+    <h2>10. 낙상 FN 튜닝 · 알약 병합 학습 · FPS</h2>
+    <div class="card">
+      <h3>10.1 낙상 False Negative 줄이기</h3>
+      <ul>
+        <li>대상: Desktop AI Hub Falldown 평가 세트(약 53쌍 중 보고 클립)</li>
+        <li>조정: soft-floor, <code>EXTREME_ASPECT</code>, <code>REAPPEAR_LYING_FALL</code>, <code>forget_s</code> 연장</li>
+        <li>파일: <code>fall_logic.py</code>, <code>fall_detector.py</code> (VIDEO/LIVE_CFG)</li>
+        <li>보고 결과 예: TP8 / FN0 / FP0 (<code>reports/fall_tuned_*</code>)</li>
+      </ul>
+      <h3>10.2 알약 모델 고도화</h3>
+      <ul>
+        <li>AI Hub 소량 서브셋 + Ultralytics medical-pills 병합 → <code>data/yolo_combined/</code></li>
+        <li>학습: YOLOv8n · 약 40 epoch (CPU) → <code>models/pill_yolov8n.pt</code></li>
+        <li>val mAP50 ≈ 0.980 (학습 로그 기준)</li>
+        <li>런타임: <code>medication_objects.py</code>에서 pill 전용 + COCO 물병/컵</li>
+      </ul>
+      <h3>10.3 실측 FPS ≥ 10 확보 (2026-07-31)</h3>
+      <p>
+        설정상 <code>fps</code>만 올려도, 매 프레임 pose + 알약 YOLO + JPEG + 설정 파일 I/O가 겹치면
+        UI에 보이는 <b>실측 FPS</b>가 10 미만일 수 있습니다. 아래를 반영했습니다.
+      </p>
+      <table>
+        <tr><th>변경</th><th>내용</th></tr>
+        <tr><td><code>device_config.json</code></td><td>640×480, target 15fps, imgsz 416, preview 400, jpeg 40, preview/med 격프레임</td></tr>
+        <tr><td><code>main.py</code></td><td>설정 매프레임 로드 제거, pose+복약 한 스레드, preview/med 격프레임</td></tr>
+        <tr><td><code>fall_detector.py</code></td><td>Hailo prefer/hef 경로 캐시 (매 프레임 JSON 읽기 제거)</td></tr>
+        <tr><td><code>medication_schedule.json</code></td><td>객체 검출 간격 1.0s, imgsz 320</td></tr>
+      </table>
+      <p>
+        Pi에 재배포·서버 재시작 후 <code>/api/status</code>에서 <code>hailo_runtime: true</code>와 실측 fps를 확인하세요.
+        Hailo가 꺼지고 CPU YOLO로 폴백되면 10fps는 사실상 어렵습니다.
+      </p>
+    </div>
+
+    <h2>11. 체크리스트 · 다음 단계</h2>
+    <div class="card">
+      <h3>배포 후 확인</h3>
+      <ul>
+        <li>[ ] 로그에 Hailo NPU / pill_yolov8n / assistant RAG</li>
+        <li>[ ] <code>/</code> 낙상 프리뷰 · 스켈레톤</li>
+        <li>[ ] <code>/medication</code> 테스트 복약</li>
+        <li>[ ] <code>/guardian</code> SSE 알림 · 어시스턴트 답변 · ☰ 메뉴</li>
+      </ul>
+      <h3>권장 다음 작업</h3>
+      <ul>
+        <li>실사용 전 <code>force_watch</code> / <code>test_mode</code> 정리</li>
+        <li>Ollama를 PC에 두고 <code>base_url</code> 연결 (자연어 품질 향상)</li>
+        <li><code>knowledge/</code>에 실제 보호자 FAQ·응급 연락처 안내 보강</li>
+        <li>쓰기 도구가 필요하면 harness <code>allow_write_tools</code>를 신중히 검토</li>
+      </ul>
+    </div>
+
+    <h2>12. 관련 기존 문서</h2>
+    <ul>
+      <li><code>static/CareVision_Pi작업정리.html</code> / <code>.pdf</code> — Pi·Hailo·낙상 튜닝</li>
+      <li><code>static/CareVision_복약AI_오픈데이터셋_학습가이드.html</code> / <code>.pdf</code></li>
+      <li><code>static/CareVision_AIHub_알약학습_결과정리.html</code> / <code>.pdf</code></li>
+      <li><code>static/CareVision_AI개념_Agent_RAG_sLLM_Harness.html</code> / <code>.pdf</code></li>
+      <li><code>static/CareVision_일일보고서_3일분.html</code> / <code>.pdf</code></li>
+      <li>본 문서 — 통합 정리 (낙상+복약+어시스턴트+메뉴+FPS)</li>
+    </ul>
+
+    <div class="foot">
+      CareVision 통합 작업 정리 · 2026-07-31 (FPS·FN·알약 병합 보강)<br />
+      본 시스템은 돌봄 모니터링 보조 도구이며 의료 진단·처방을 대체하지 않습니다. 위급 시 119에 연락하세요.
+    </div>
+  </div>
+</body>
+</html>

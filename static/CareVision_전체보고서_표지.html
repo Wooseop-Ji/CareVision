@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>CareVision — 전체 작업 보고서 모음</title>
+  <style>
+    @page { size: A4; margin: 18mm; }
+    body {
+      margin: 0;
+      font-family: "Malgun Gothic", "Noto Sans KR", sans-serif;
+      color: #1a2332;
+      line-height: 1.55;
+    }
+    .cover {
+      min-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 1rem 0.5rem;
+    }
+    h1 {
+      font-size: 1.85rem;
+      margin: 0 0 0.5rem;
+      letter-spacing: -0.02em;
+      color: #0f3d2e;
+    }
+    .sub { color: #5c6b7a; font-size: 1rem; margin-bottom: 1.5rem; }
+    .badge {
+      display: inline-block;
+      background: #1f6b4a;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      margin-top: 0.8rem;
+    }
+    th, td {
+      border: 1px solid #d0d8e0;
+      padding: 0.55rem 0.65rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #eef5f1; color: #243447; }
+    .note {
+      margin-top: 1.4rem;
+      padding: 0.9rem 1rem;
+      background: #f4f7f5;
+      border-left: 4px solid #1f6b4a;
+      font-size: 0.9rem;
+      color: #334155;
+    }
+    .foot {
+      margin-top: 2rem;
+      font-size: 0.82rem;
+      color: #6b7c8c;
+    }
+  </style>
+</head>
+<body>
+  <div class="cover">
+    <span class="badge">CareVision Documentation Bundle</span>
+    <h1>CareVision 전체 작업 보고서 모음</h1>
+    <p class="sub">
+      Raspberry Pi 5 · Camera Module 3 · Hailo-8 · 낙상 · 복약 · AI 어시스턴트<br />
+      작성·병합일: 2026-07-31 · 저장소: CareVision (main)
+    </p>
+
+    <h2 style="font-size:1.15rem; margin:0.5rem 0 0.3rem;">목차 (병합 순서)</h2>
+    <table>
+      <tr><th>Part</th><th>문서</th><th>내용</th></tr>
+      <tr>
+        <td>0</td>
+        <td>표지 · 목차</td>
+        <td>본 페이지</td>
+      </tr>
+      <tr>
+        <td>1</td>
+        <td>통합 작업 정리 (최종)</td>
+        <td>낙상·복약·어시스턴트·메뉴·FPS 한눈에</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>Pi 작업 정리</td>
+        <td>Pi5 · Hailo · 낙상 라이브 · 배포</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td>복약 AI 오픈데이터셋 학습 가이드</td>
+        <td>데이터 준비 · YOLO 학습 절차</td>
+      </tr>
+      <tr>
+        <td>4</td>
+        <td>AI Hub 알약 학습 결과 정리</td>
+        <td>학습 지표 · 가중치 · 런타임 연동</td>
+      </tr>
+      <tr>
+        <td>5</td>
+        <td>AI 개념 (Agent / RAG / sLLM / Harness)</td>
+        <td>보호자 어시스턴트 레이어 설명</td>
+      </tr>
+    </table>
+
+    <div class="note">
+      <b>병합 안내</b><br />
+      · 기존 개별 PDF를 논리 순서로 이어 붙인 합본입니다.<br />
+      · <code>CareVision_통합작업정리.pdf</code>(구버전)는
+        <code>…_최종.pdf</code>와 중복되어 합본에서 제외했습니다.<br />
+      · 일일 보고서(3일분)는 요청에 따라 합본에서 제외했습니다.
+    </div>
+
+    <p class="foot">
+      본 문서는 돌봄 모니터링 보조 시스템의 개발·운영 기록입니다.
+      의료 진단·처방을 대체하지 않으며, 위급 시 119에 연락하세요.
+    </p>
+  </div>
+</body>
+</html>

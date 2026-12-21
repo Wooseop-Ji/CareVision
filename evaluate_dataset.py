@@ -94,11 +94,17 @@ def evaluate_pair(
 ) -> dict:
     """라벨·영상 한 쌍을 채점합니다 (동영상 전용 FallJudge 경로)."""
     label = load_aihub_label(label_path)
+    # GT 전후만 스캔해 긴 영상 채점 가속 (기준선 보정용 여유 포함)
+    warm = float(getattr(args, "warm_sec", 12.0) or 12.0)
+    start_sec = max(0.0, float(label["gt_start_sec"]) - warm)
+    end_sec = float(label["gt_end_sec"]) + float(args.post) + 4.0
     analysis = analyze_video_file(
         video_path,
         target_fps=args.fps,
         resize=args.resize,
         stop_on_fall=True,
+        start_sec=start_sec,
+        end_sec=end_sec,
     )
     det_frame = analysis.get("fall_frame")
     v = verdict(
@@ -355,6 +361,12 @@ def main() -> None:
     parser.add_argument("--resize", type=int, default=960, help="긴 변 리사이즈 (0=원본)")
     parser.add_argument("--pre", type=float, default=2.0, help="낙상 전 오탐 허용(초, 라벨 경계 여유)")
     parser.add_argument("--post", type=float, default=8.0, help="낙상 후 미탐 허용(초)")
+    parser.add_argument(
+        "--warm-sec",
+        type=float,
+        default=12.0,
+        help="GT 시작 전 분석 시작 여유(초). 서있음 기준선 보정용",
+    )
     parser.add_argument("--out", type=Path, help="결과 CSV 경로")
     parser.add_argument(
         "--report",

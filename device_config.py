@@ -24,7 +24,7 @@ DEFAULTS: dict[str, Any] = {
     "camera": "picamera2",  # auto | picamera2 | webcam
     "camera_width": 1280,
     "camera_height": 720,
-    "fps": 5.0,
+    "fps": 12.0,
     "imgsz": 480,
     "box_conf": 0.16,
     "jpeg_quality": 65,

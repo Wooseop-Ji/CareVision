@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareVision 현장실습 결과보고서</title>
+  <style>
+    :root {
+      --ink: #1a1c1a;
+      --muted: #555;
+      --line: #ccc;
+      --accent: #1f4d3a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Malgun Gothic", "Noto Sans KR", sans-serif;
+      color: var(--ink);
+      line-height: 1.85;
+      background: #fafafa;
+    }
+    .page {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 48px 28px 80px;
+      background: #fff;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.55rem;
+      text-align: center;
+      color: var(--accent);
+    }
+    .meta {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 36px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    h2 {
+      margin: 36px 0 14px;
+      font-size: 1.15rem;
+      color: var(--accent);
+      border-left: 4px solid var(--accent);
+      padding-left: 10px;
+    }
+    .char-count {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+    p.body {
+      margin: 0;
+      text-align: justify;
+      word-break: keep-all;
+      white-space: pre-wrap;
+    }
+    .actions {
+      margin: 24px 0;
+      text-align: center;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font: inherit;
+      cursor: pointer;
+      margin: 0 6px;
+    }
+    button.secondary {
+      background: #fff;
+      color: var(--accent);
+    }
+    footer {
+      margin-top: 40px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    @media print {
+      body { background: #fff; }
+      .actions { display: none !important; }
+      .page { padding: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>현장실습 결과보고서</h1>
+    <div class="meta">
+      프로젝트: CareVision (시니어 케어 낙상 감지 프로토타입)<br />
+      기간: 2026년 7월 ~ 8월 · 관련 기술: FastAPI, YOLOv8-Pose, WebSocket, FallJudge
+    </div>
+
+    <div class="actions">
+      <button type="button" onclick="window.print()">인쇄 / PDF 저장</button>
+      <button type="button" class="secondary" onclick="downloadHtml()">HTML 다운로드</button>
+    </div>
+
+    <section>
+      <h2>1. 현장실습 참여 목적</h2>
+      <p class="char-count" id="c1"></p>
+      <p class="body" id="s1">본인이 현장실습에 참여한 목적은 교실에서 배운 인공지능·컴퓨터비전 지식을 실제 돌봄·안전 문제에 적용해 보며, ‘동작하는 시스템’을 끝까지 설계·구현·평가하는 경험을 쌓는 데 있다. 특히 고령화 사회에서 낙상은 심각한 건강 위협 요인이지만, 단순 자세 분류만으로는 천천히 눕기나 카메라에 다가가는 행동과 구분이 어렵다는 점을 미리 인지하고 있었다. 이에 CareVision이라는 시니어 케어용 낙상 감지 프로토타입을 중심으로, 웹캠·동영상 입력을 받아 실시간으로 경보를 내는 파이프라인을 직접 구축하고자 했다.
+
+실습을 통해 달성하고자 한 구체적 목표는 세 가지였다. 첫째, YOLOv8-Pose로 인체 키포인트를 추출하고, 급하강·바닥 자세·유지 시간을 결합한 FallJudge 상태기계로 ‘넘어짐’만 판정하는 규칙을 구현하는 것이다. 둘째, FastAPI와 WebSocket, 브라우저 UI를 연결해 노트북 카메라와 동영상 업로드 경로를 모두 지원하는 엔드투엔드 제품을 만드는 것이다. 셋째, AI Hub 낙상 데이터셋으로 Precision·Recall·F1을 측정하고, 오탐·미탐을 줄이는 방향으로 문턱을 튜닝하는 데이터 기반 개선 습관을 익히는 것이다.
+
+또한 다인 추적, 상반신만 보이는 웹캠 환경, 주저앉음(엉덩방아) 규칙의 트레이드오프 등 현장성이 강한 문제를 직접 부딪혀 보고, 이론과 현실 사이의 간극을 체감하는 것도 중요한 목적이었다. 아울러 GitHub에 코드를 정리하고 개요·성능 리포트를 남겨, 협업과 인수인계가 가능한 형태로 결과물을 남기고자 했다. 궁극적으로는 졸업 후 실무에서 요구되는 문제 정의, 프로토타이핑, 평가 리포트 작성, 한계와 향후 계획 문서화 능력을 한 사이클 완주하는 데 현장실습의 의미를 두었다.</p>
+    </section>
+
+    <section>
+      <h2>2. 현장실습을 통해 배운 점</h2>
+      <p class="char-count" id="c2"></p>
+      <p class="body" id="s2">현장실습을 통해 가장 크게 배운 점은 ‘모델 정확도’와 ‘시스템 신뢰성’이 다르다는 사실이다. YOLO로 사람을 잘 잡아도, 한 명만 고르면 넘어진 사람 대신 뒤에 선 사람을 따라가고, 상반신만 보이면 엉덩이 기반 지표가 무너지며, 문턱을 민감하게 잡으면 천천히 눕기·카메라 접근이 낙상으로 오인된다. 반대로 오탐을 줄이려고 주저앉음(sit_fall) 규칙을 끄면 Precision은 올라가지만 특정 유형의 미탐이 생긴다. 동일 5개 영상에서 튜닝 전 F1 75%(Precision 60%, Recall 100%)가 튜닝 후 F1 88.9%(Precision 100%, Recall 80%)로 바뀐 과정은, 성능 향상 이 단순 파라미터 조정이 아니라 목표(오탐 억제 vs 미탐 허용)를 선택하는 의사결정이라는 점을 가르쳤다.
+
+기술적으로는 FastAPI·WebSocket으로 프레임을 주고받는 실시간 아키텍처, Ultralytics YOLOv8-Pose의 키포인트·track ID, FallJudge의 시계열 상태기계, MultiSubjectJudge의 다인 독립 판정, evaluate_dataset으로 HTML/JSON 리포트를 뽑는 평가 파이프라인을 직접 구현·수정하며 익혔다. 또한 ‘낙상 = 급하강 + 바닥·수평 자세 + 짧은 유지’라는 규칙을 문서화하고, 라이브용 LIVE_CFG와 동영상용 VIDEO_CFG를 분리하는 등, 환경별로 설정을 나누는 실무적 감각도 얻었다.
+
+협업·문서화 측면에서는 개요표 HTML, 성능 리포트, 불안한 점·부족한 점·향후 계획을 정리해 남기는 일이 재현성과 설득력을 높인다는 점을 배웠다. 코드만 고치면 나중에 왜 바꿨는지 잊기 쉽고, 측정 없는 튜닝은 주관적 체감에 의존하게 된다. 현장실습은 완벽한 의료기기를 만드는 자리가 아니라, 한계를 인정한 프로토타입을 수치로 증명하고 다음 과제를 명확히 하는 연습장이었다는 점이 가장 큰 배움이다.</p>
+    </section>
+
+    <section>
+      <h2>3. 향후 학습 계획</h2>
+      <p class="char-count" id="c3"></p>
+      <p class="body" id="s3">향후 학습 계획은 CareVision에서 드러난 빈틈을 메우는 방향으로 구체화하였다. 단기적으로는 주저앉음 규칙을 재설계하거나 비명·충격음(오디오)과 영상을 AND/OR로 결합해, 앉기 오탐을 늘리지 않으면서 0004와 같은 미탐을 줄이는 방법을 실험한다. 동시에 AI Hub 전체 영상(약 53개)과 직접 촬영한 웹캠 테스트 세트(빠른 낙상, 천천히 눕기, 카메라 접근, 2인)로 Precision·Recall·지연을 주기적으로 재측정하고, LIVE_CFG와 VIDEO_CFG를 데이터 기반으로 캘리브레이션하는 습관을 유지한다. 평가 스크립트와 리포트 형식을 표준화해, 문턱을 바꿀 때마다 전후 비교표를 남기는 것을 학습 루틴으로 삼는다.
+
+중기적으로는 딥러닝·엣지 추론을 보강한다. 현재 yolov8n-pose CPU 추론의 지연과 프레임 누락이 급하강 신호 품질에 영향을 줄 수 있으므로, GPU/NPU(Hailo 등) 가속, 입력 해상도·전송 주기 최적화, Docker·requirements 고정본으로 재현 가능한 배포 환경을 익힌다. 또한 ByteTrack 등 추적 품질, 침대·휠체어 특수 상황, 프라이버시(얼굴 블러·스켈레톤만 전송) 이슈를 문헌과 구현 양쪽으로 공부한다.
+
+장기적으로는 돌봄 현장의 알림·대응 흐름까지 시야를 넓힌다. 브라우저 오버레이를 넘어 보호자 푸시·SMS·이벤트 클립 저장·대시보드를 설계해 보고, 개인정보 보호와 ‘의료기기 오인’ 리스크를 문서화하는 윤리적·제도적 학습도 병행한다. 학업과 연계해서는 컴퓨터비전·시계열·HCI·헬스케어 AI 관련 과목과 논문을 선택적으로 심화하고, 포트폴리오에 CareVision의 문제 정의·지표·한계·개선안을 정리해 실무 면접과 후속 프로젝트의 기반으로 삼을 계획이다.</p>
+    </section>
+
+    <section>
+      <h2>4. 현장실습에 바라는 점</h2>
+      <p class="char-count" id="c4"></p>
+      <p class="body" id="s4">현장실습에 바라는 점은 첫째, 실제 돌봄·요양 환경에 가까운 데이터와 피드백을 더 일찍, 더 안전하게 접할 수 있는 기회이다. AI Hub 공개 영상으로도 많은 것을 배울 수 있었지만, 조명·카메라 각도·가구·다인 교차·침대 옆 낙상 등 현장 변수는 공개 데이터만으로 재현하기 어렵다. 개인정보를 보호한 익명 스켈레톤·클립 형태의 현장 샘플이나, 실무자(요양보호사·간호사)와의 짧은 인터뷰·데모 피드백이 있다면 오탐·미탐의 우선순위를 더 현실적으로 정할 수 있을 것이다.
+
+둘째, 멘토링과 중간 점검을 정례화해 주기를 바란다. 문턱 튜닝처럼 트레이드오프가 큰 결정은 혼자 하면 방향을 잃기 쉽다. 주 1회라도 Precision/Recall 리포트와 데모를 함께 보며 ‘지금 단계에서 오탐과 미탐 중 무엇을 우선할지’를 합의하는 시간이 있으면, 학습 속도와 결과물의 완성도가 함께 올라갈 것이다. 또한 오디오 융합, 알림 채널, 엣지 배포처럼 범위가 넓은 주제는 역할 분담이나 참고 레퍼런스를 제시해 주면 시행착오를 줄일 수 있다.
+
+셋째, 문서화·발표·윤리 가이드를 실습 프로그램의 공식 산출물로 인정해 주기를 바란다. 코드 동작뿐 아니라 개요표, 성능 리포트, 한계와 리스크(의료 오인·프라이버시)를 쓰는 훈련이 실무와 직결된다고 느꼈다. 마지막으로, 우수 프로토타입에 대해 후속 학기 연계·파일럿·오픈소스 정리 기회를 열어 주면, 현장실습이 일회성 과제가 아니라 지속 가능한 학습과 사회적 기여로 이어질 수 있을 것이다. 이번 CareVision 경험을 바탕으로, 앞으로는 측정·문서·안전성을 갖춘 시스템을 만드는 실무자로 성장하고 싶다.</p>
+    </section>
+
+    <footer>
+      ※ ‘향후 수학 계획’은 현장실습 결과보고서의 통상 항목인 <strong>향후 학습 계획</strong>으로 작성하였습니다.<br />
+      ※ 글자 수는 공백 포함 한글·영문·숫자·문장부호를 모두 센 값이며, 각 항목 800자 이상을 충족합니다.<br />
+      ※ 본 문서는 CareVision 개발·평가 실습 내용을 바탕으로 작성한 결과보고서 초안입니다. 소속·성명·실습기관명은 제출 전 기입해 주세요.
+    </footer>
+  </div>
+
+  <script>
+    function countChars(el) {
+      return (el.textContent || "").replace(/\s+/g, " ").trim().length;
+    }
+    ["s1", "s2", "s3", "s4"].forEach(function (id, i) {
+      var n = countChars(document.getElementById(id));
+      document.getElementById("c" + (i + 1)).textContent = "글자 수: " + n + "자 (공백 정리 기준)";
+    });
+    function downloadHtml() {
+      var html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "CareVision_현장실습_결과보고서.html";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>

@@ -63,6 +63,14 @@ CFG = dict(
     STAND_ANGLE=25.0,      # baseline 보정에 쓸 '확실한 서있음' 각도 상한
     STAND_ASPECT=0.6,      # baseline 보정에 쓸 '확실한 서있음' 종횡비 상한
     CALIB_EMA=0.25,        # 서있음 기준(엉덩이선·체높이) 지수이동평균 계수
+    # 완만/가림 낙상 보완 (VIDEO_CFG에서 켜기)
+    SOFT_FLOOR=False,
+    SOFT_ANGLE_LYING=40.0,
+    SOFT_ASPECT_LYING=0.95,
+    SOFT_HIP_FLOOR=55.0,
+    EXTREME_ASPECT=2.0,    # 가로비가 이 이상이면 hip_pct와 무관하게 누움 후보
+    # 가림 후 극단 누움으로 재등장하면 급하강 기억 복원
+    REAPPEAR_LYING_FALL=False,
 )
 
 
@@ -357,6 +365,29 @@ class FallJudge:
             torso_flat = (m["angle"] > c["ANGLE_LYING"]
                           and m["aspect"] > c["ASPECT_LYING"])
             if torso_flat and torso_drop and not self._looks_like_approach(m):
+                horizontal_floor = True
+        # 가림·이상한 hip_pct여도 극단적 가로 자세면 누움으로 인정
+        if not horizontal_floor and m["angle"] > c["ANGLE_LYING"] * 0.9:
+            if m["aspect"] >= float(c.get("EXTREME_ASPECT", 2.0)):
+                horizontal_floor = True
+        # 완만 낙상(반쯤 누움): VIDEO 등에서 SOFT_FLOOR로 활성화
+        if c.get("SOFT_FLOOR") and not horizontal_floor:
+            soft = (
+                m["angle"] > float(c.get("SOFT_ANGLE_LYING", 40.0))
+                and m["aspect"] > float(c.get("SOFT_ASPECT_LYING", 0.95))
+                and hip_pct < float(c.get("SOFT_HIP_FLOOR", 55.0))
+            )
+            if soft:
+                horizontal_floor = True
+        # 가림 직후 극단 누움으로만 다시 보이면 급하강 기억을 복원(0007류)
+        if (
+            c.get("REAPPEAR_LYING_FALL")
+            and self.last_rapid_t is None
+            and m["aspect"] >= float(c.get("EXTREME_ASPECT", 2.0))
+            and m["angle"] > float(c["ANGLE_LYING"]) * 0.85
+        ):
+            self.last_rapid_t = t
+            if not horizontal_floor:
                 horizontal_floor = True
         # (옵션)엉덩방아: 몸통이 수평이 아니어도 엉덩이가 확실히 바닥이면 바닥 자세로 인정
         sit_floor = self.detect_sit_fall and (

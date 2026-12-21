@@ -1,0 +1,76 @@
+/* CareVision shared site menu */
+.cv-nav-btn{
+  position:fixed; top:14px; right:14px; z-index:10050;
+  width:44px; height:44px; border-radius:14px; border:1px solid rgba(16,24,40,.08);
+  background:#fff; box-shadow:0 4px 18px -8px rgba(16,24,40,.35);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+  cursor:pointer; padding:0; -webkit-tap-highlight-color:transparent;
+}
+.cv-nav-btn span{
+  display:block; width:18px; height:2px; border-radius:2px; background:#101828;
+  transition:transform .2s, opacity .2s;
+}
+.cv-nav-btn.open span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.cv-nav-btn.open span:nth-child(2){opacity:0}
+.cv-nav-btn.open span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+
+.cv-nav-backdrop{
+  position:fixed; inset:0; z-index:10040; background:rgba(10,15,26,.42);
+  opacity:0; pointer-events:none; transition:opacity .2s;
+}
+.cv-nav-backdrop.show{opacity:1; pointer-events:auto}
+
+.cv-nav-drawer{
+  position:fixed; top:0; right:0; z-index:10060;
+  width:min(320px, 88vw); height:100%;
+  background:#fff; color:#101828;
+  box-shadow:-12px 0 40px -20px rgba(16,24,40,.45);
+  transform:translateX(104%); transition:transform .22s ease;
+  display:flex; flex-direction:column; padding:20px 18px 28px;
+  font-family:'Pretendard',-apple-system,'Segoe UI','Malgun Gothic',sans-serif;
+}
+.cv-nav-drawer.open{transform:translateX(0)}
+.cv-nav-drawer .cv-nav-head{
+  display:flex; align-items:center; gap:10px; margin-bottom:18px; padding-bottom:14px;
+  border-bottom:1px solid #e4e7ee;
+}
+.cv-nav-drawer .cv-nav-mark{
+  width:34px; height:34px; border-radius:10px; flex:none;
+  background:linear-gradient(135deg,#2f54eb,#722ed1);
+  color:#fff; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800;
+}
+.cv-nav-drawer .cv-nav-title{font-size:16px; font-weight:800; letter-spacing:-.2px}
+.cv-nav-drawer .cv-nav-sub{font-size:12px; color:#667085; margin-top:2px}
+.cv-nav-drawer .cv-nav-close{
+  margin-left:auto; border:0; background:#f4f6fa; width:34px; height:34px;
+  border-radius:10px; font-size:18px; cursor:pointer; color:#344054; line-height:1;
+}
+.cv-nav-list{display:flex; flex-direction:column; gap:8px; flex:1; overflow:auto}
+.cv-nav-list a{
+  display:flex; align-items:flex-start; gap:12px;
+  text-decoration:none; color:inherit;
+  padding:12px 12px; border-radius:14px; border:1px solid #eef1f6;
+  background:#fafbfe; transition:background .15s, border-color .15s;
+}
+.cv-nav-list a:hover{background:#f0f4ff; border-color:#d6e0ff}
+.cv-nav-list a.active{
+  background:#eef2ff; border-color:#c7d2fe;
+  box-shadow:inset 3px 0 0 #2f54eb;
+}
+.cv-nav-list .ico{
+  width:36px; height:36px; border-radius:11px; flex:none;
+  display:flex; align-items:center; justify-content:center;
+  background:#eef2ff; color:#1d39c4; font-size:15px; font-weight:800;
+}
+.cv-nav-list .lab{font-size:14.5px; font-weight:800; letter-spacing:-.2px}
+.cv-nav-list .desc{font-size:12px; color:#667085; margin-top:3px; line-height:1.35}
+.cv-nav-foot{
+  margin-top:14px; padding-top:12px; border-top:1px solid #e4e7ee;
+  font-size:11.5px; color:#98a2b3; line-height:1.5;
+}
+
+/* room for the floating button on mobile headers */
+body.cv-has-nav{padding-right:0}
+@media(max-width:480px){
+  .cv-nav-btn{top:12px; right:12px}
+}

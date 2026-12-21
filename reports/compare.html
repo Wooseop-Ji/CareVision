@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareVision 튜닝 전후 비교</title>
+  <style>
+    body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: #f6f7f4; color: #1a1c1a; }
+    .page { max-width: 860px; margin: 0 auto; padding: 32px 20px; }
+    h1 { color: #1f6b4a; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d5d9d2; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #d5d9d2; text-align: left; }
+    th { background: #eef2ee; }
+    .up { color: #1f6b4a; font-weight: 700; }
+    .note { margin-top: 16px; padding: 12px; background: #fff8e8; border-left: 4px solid #8a5a10; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>CFG 튜닝 전후 비교 (동일 5개 영상)</h1>
+    <table>
+      <thead>
+        <tr><th>지표</th><th>기준선</th><th>튜닝 후</th><th>변화</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Precision</td><td>60.0%</td><td>100.0%</td><td class="up">+40.0%p</td></tr>
+        <tr><td>Recall</td><td>100.0%</td><td>80.0%</td><td>−20.0%p</td></tr>
+        <tr><td>F1</td><td>75.0%</td><td>88.9%</td><td class="up">+13.9%p</td></tr>
+        <tr><td>정탐 / 미탐 / 오탐</td><td>3 / 0 / 2</td><td>4 / 1 / 0</td><td>오탐 제거</td></tr>
+        <tr><td>평균 지연</td><td>3.43s</td><td>2.85s</td><td class="up">−0.58s</td></tr>
+      </tbody>
+    </table>
+    <div class="note">
+      <strong>적용 변경</strong><br />
+      · 동영상 전용 <code>VIDEO_CFG</code> 추가 (DROP_RATE 42, CONFIRM 강화)<br />
+      · 동영상 경로에서 <code>detect_sit_fall=False</code> (조기 앉기 오탐 억제)<br />
+      · 채점 허용창 pre=2.0s (라벨 경계 여유)<br />
+      · 남은 미탐: <code>0004</code> (주저앉음형 — sit_fall을 끄면 놓침). 별도 규칙/오디오 결합으로 보완 예정.
+    </div>
+    <p>상세: <a href="tuned_final.html">tuned_final.html</a> · 기준선: <a href="baseline.html">baseline.html</a></p>
+  </div>
+</body>
+</html>

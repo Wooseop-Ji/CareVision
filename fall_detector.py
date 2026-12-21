@@ -41,6 +41,8 @@ _LIVE_IMGSZ = 640
 _LIVE_USE_TRACK = True
 _LIVE_JUDGE_FPS = DEFAULT_JUDGE_FPS
 _LIVE_BOX_CONF = BOX_CONF_MIN
+_LIVE_PREFER_HAILO = True
+_LIVE_HAILO_HEF: Optional[Path] = None
 
 
 def configure_live_runtime(
@@ -49,9 +51,12 @@ def configure_live_runtime(
     imgsz: Optional[int] = None,
     use_track: Optional[bool] = None,
     box_conf: Optional[float] = None,
+    prefer_hailo: Optional[bool] = None,
+    hailo_hef: Optional[Path] = None,
 ) -> None:
     """ASTRON/Pi 프로파일에 맞춰 실시간 추론·판정 FPS를 조정합니다."""
     global _LIVE_IMGSZ, _LIVE_USE_TRACK, _LIVE_JUDGE_FPS, _LIVE_BOX_CONF, _multi_judge
+    global _LIVE_PREFER_HAILO, _LIVE_HAILO_HEF
     if fps is not None and fps > 0:
         _LIVE_JUDGE_FPS = float(fps)
     if imgsz is not None and imgsz > 0:
@@ -60,6 +65,10 @@ def configure_live_runtime(
         _LIVE_USE_TRACK = bool(use_track)
     if box_conf is not None and 0.05 <= float(box_conf) <= 0.9:
         _LIVE_BOX_CONF = float(box_conf)
+    if prefer_hailo is not None:
+        _LIVE_PREFER_HAILO = bool(prefer_hailo)
+    if hailo_hef is not None:
+        _LIVE_HAILO_HEF = Path(hailo_hef)
     # 다음 프레임부터 새 FPS 판정기 사용
     _multi_judge = None
 
@@ -68,7 +77,7 @@ LIVE_CFG = dict(
     CFG,
     DROP_RATE=34.0,
     DROP_WINDOW=1.0,
-    DESCENT_MEMORY=3.5,
+    DESCENT_MEMORY=5.0,
     CONFIRM_S=0.55,
     CONFIRM_GRACE=0.40,
     CONFIRM_LONG_MULT=2.4,
@@ -78,8 +87,8 @@ LIVE_CFG = dict(
     HIP_FLOOR=36.0,
     HIP_DROP_TH=0.14,
     HIP_DROP_MIN=0.07,
-    SITFALL_HIP=20.0,
-    SITFALL_DROP=0.30,
+    SITFALL_HIP=15.0,
+    SITFALL_DROP=0.36,
     ALLOW_TORSO_FALL=True,
     TORSO_Y_RATE_MIN=0.38,
     APPROACH_SCALE_RATIO=1.28,
@@ -88,19 +97,45 @@ LIVE_CFG = dict(
     # 이 시간 안에 떨어져야 급낙상(천천히 2~3초 눕기는 제외)
     RAPID_MAX_SECONDS=0.75,
     REQUIRE_HIP_DROP_FOR_RAPID=False,
+    SOFT_FLOOR=True,
+    SOFT_ANGLE_LYING=40.0,
+    SOFT_ASPECT_LYING=0.95,
+    SOFT_HIP_FLOOR=55.0,
+    EXTREME_ASPECT=1.8,
+    REAPPEAR_LYING_FALL=True,
 )
 
-# 동영상/데이터셋용 — 조기 오탐 억제 (sit_fall은 별도 경로로 두지 않음)
+# 동영상/데이터셋용 — 오탐 억제 우선 + 엄격 sit-fall(0004 주저앉음)
+# (RAPID 창을 너무 늘리면 0001 조기 오탐, 너무 줄이면 0002 미탐)
 VIDEO_CFG = dict(
     CFG,
-    DROP_RATE=42.0,
-    DESCENT_MEMORY=3.5,
-    CONFIRM_S=0.55,
-    CONFIRM_GRACE=0.40,
-    CONFIRM_LONG_MULT=2.2,
-    HIP_DROP_TH=0.18,
-    HIP_DROP_MIN=0.08,
+    DROP_RATE=38.0,
+    DROP_WINDOW=1.0,
+    DESCENT_MEMORY=6.5,
+    CONFIRM_S=0.50,
+    CONFIRM_GRACE=0.55,
+    CONFIRM_LONG_MULT=2.0,
+    HIP_DROP_TH=0.16,
+    HIP_DROP_MIN=0.07,
+    ANGLE_LYING=50.0,
+    ASPECT_LYING=1.05,
+    SITFALL_HIP=15.0,
+    SITFALL_DROP=0.36,
+    RAPID_HIP_PCT_DROP=12.0,
+    RAPID_MAX_SECONDS=1.05,
+    REQUIRE_HIP_DROP_FOR_RAPID=False,
+    SOFT_FLOOR=True,
+    SOFT_ANGLE_LYING=40.0,
+    SOFT_ASPECT_LYING=0.95,
+    SOFT_HIP_FLOOR=55.0,
+    EXTREME_ASPECT=1.8,
+    REAPPEAR_LYING_FALL=True,
 )
+
+# True면 동영상 경로에서도 엄격 sit-fall 허용 (0004 등 수직 낙상)
+VIDEO_DETECT_SIT_FALL = True
+# 가림(no_person) 동안 판정 상태 유지 — 너무 짧으면 0002/0007 미탐
+VIDEO_FORGET_S = 8.0
 
 # 보조 판정 — YOLO 프레임 간격(5fps) 고려
 NOSE_DROP_RATIO = 0.22
@@ -113,7 +148,6 @@ SHOULDER_GROWTH_MAX = 1.26
 LIVE_ALERT_COOLDOWN_SEC = 10.0
 
 # 카메라 팬/틸트: 공통 이동은 크지만 자세(잔차)는 거의 안 바뀔 때만 억제
-# (낙상은 전신이 내려가며 잔차가 커지므로 여기서 걸러지지 않음)
 CAM_SHIFT_FRAC = 0.08
 CAM_RESIDUAL_FRAC = 0.028
 CAM_SUPPRESS_SEC = 0.9
@@ -164,11 +198,16 @@ def _get_pose_model() -> YOLO:
 def _make_multi_judge(fps: float, live: bool = False) -> MultiSubjectJudge:
     if live:
         return MultiSubjectJudge(
-            fps=fps, cfg=LIVE_CFG, detect_sit_fall=False, forget_s=2.5
+            fps=fps,
+            cfg=LIVE_CFG,
+            detect_sit_fall=True,
+            forget_s=3.5,
         )
-    # 동영상: sit_fall 비활성(조기 앉기 오탐 방지). 수평 낙상 위주.
     return MultiSubjectJudge(
-        fps=fps, cfg=VIDEO_CFG, detect_sit_fall=False, forget_s=2.0
+        fps=fps,
+        cfg=VIDEO_CFG,
+        detect_sit_fall=VIDEO_DETECT_SIT_FALL,
+        forget_s=VIDEO_FORGET_S,
     )
 
 
@@ -645,12 +684,12 @@ def analyze_frame_with_keypoints(
     # Hailo HEF가 준비되면 NPU, 아니면 Ultralytics(CPU) — Pi 부하 완화용 imgsz/track
     people: list[dict] = []
     try:
-        from device_config import hailo_hef_path, load_device_config
-        from hailo_pose import hef_infer_people
+        if _LIVE_PREFER_HAILO:
+            from device_config import hailo_hef_path
+            from hailo_pose import hef_infer_people
 
-        dcfg = load_device_config()
-        if dcfg.get("prefer_hailo"):
-            hailo_people = hef_infer_people(frame_array, hailo_hef_path(dcfg))
+            hef = _LIVE_HAILO_HEF or hailo_hef_path()
+            hailo_people = hef_infer_people(frame_array, hef)
             if hailo_people is not None:
                 people = hailo_people
     except Exception:
@@ -856,10 +895,13 @@ def analyze_video_file(
     target_fps: float = VIDEO_ANALYZE_FPS,
     resize: int = 960,
     stop_on_fall: bool = False,
+    start_sec: float | None = None,
+    end_sec: float | None = None,
 ) -> dict:
     """동영상 파일 낙상 판정 (라이브와 별도 FallJudge).
 
     stop_on_fall=True 이면 첫 낙상 확정 직후 중단(평가·빠른 스캔용).
+    start_sec/end_sec 가 있으면 해당 구간만 분석(데이터셋 채점 가속).
     """
     import cv2
 
@@ -877,12 +919,23 @@ def analyze_video_file(
     step = max(1, round(vfps / target_fps))
     eff_fps = vfps / step
 
+    start_f = 0
+    if start_sec is not None and start_sec > 0 and vfps > 0:
+        start_f = max(0, int(float(start_sec) * vfps))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, start_f)
+
+    end_f = total_frames if total_frames > 0 else None
+    if end_sec is not None and vfps > 0:
+        end_f = int(float(end_sec) * vfps)
+        if total_frames > 0:
+            end_f = min(end_f, total_frames)
+
     _reset_pose_tracker()
     model = _get_pose_model()
     multi = _make_multi_judge(eff_fps, live=False)
     id_assigner = _IdAssigner()
 
-    frame_idx = -1
+    frame_idx = start_f - 1
     analyzed = 0
     fall_frame: Optional[int] = None
     fall_time_sec: Optional[float] = None
@@ -899,6 +952,8 @@ def analyze_video_file(
             if not ok:
                 break
             frame_idx += 1
+            if end_f is not None and frame_idx >= end_f:
+                break
             if frame_idx % step != 0:
                 continue
 

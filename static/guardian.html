@@ -78,7 +78,23 @@ body{font-family:'Pretendard',-apple-system,'Segoe UI','Malgun Gothic',sans-seri
 #okcard{display:none;background:var(--card);margin:16px;border-radius:var(--radius);
   overflow:hidden;border:1.5px solid #9ecbb4;box-shadow:var(--shadow)}
 #okcard .chead{background:linear-gradient(100deg,#12915c,#0e7a4c)}
-</style></head><body>
+.askbox{background:var(--card);margin:16px;border-radius:var(--radius);
+  padding:16px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.askbox .ht{font-size:13px;font-weight:800;color:var(--sub);letter-spacing:.3px;
+  text-transform:uppercase;margin:0 0 10px}
+.asklog{max-height:220px;overflow:auto;font-size:13px;line-height:1.5;color:#344054;
+  background:#f8fafc;border-radius:12px;padding:10px 12px;margin-bottom:10px;
+  border:1px solid var(--line);white-space:pre-wrap}
+.askrow{display:flex;gap:8px}
+.askrow input{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:12px 12px;
+  font-size:14px;outline:none}
+.askrow input:focus{border-color:var(--brand)}
+.askrow button{border:0;border-radius:12px;background:var(--brand);color:#fff;
+  font-weight:700;padding:0 14px;cursor:pointer}
+.askmeta{font-size:11px;color:#98a2b3;margin-top:8px}
+</style>
+<link rel="stylesheet" href="/static/nav.css">
+</head><body>
 <div class="hdr">
   <div class="brand"><span class="mark">◉</span>CareVision 보호자</div>
   <div class="t" id="loc">어르신 댁</div>
@@ -137,6 +153,17 @@ body{font-family:'Pretendard',-apple-system,'Segoe UI','Malgun Gothic',sans-seri
 <div class="medbox">
   <p class="ht">오늘 복약</p>
   <div id="medlist"><div style="font-size:13px;color:var(--sub)">불러오는 중…</div></div>
+</div>
+
+<div class="askbox">
+  <p class="ht">AI 어시스턴트 · Agent / RAG / sLLM</p>
+  <div class="asklog" id="asklog">낙상·복약 상태를 물어보세요.
+예: "지금 복약 상태 알려줘" / "낙상 알림 있었어?"</div>
+  <div class="askrow">
+    <input id="askq" type="text" placeholder="질문을 입력…" maxlength="400" autocomplete="off">
+    <button type="button" id="askbtn">묻기</button>
+  </div>
+  <div class="askmeta" id="askmeta">준비 중…</div>
 </div>
 
 <p class="small">💡 알림을 켜 두면 낙상·미복용을 바로 받을 수 있어요. 설치 버튼이 보이지 않으면
@@ -247,8 +274,45 @@ async function pollEngine(){
 async function pollMed(){
   try{ renderMed(await (await fetch("/api/medication/status")).json()); }catch(e){}
 }
+async function pollAssistant(){
+  try{
+    const s=await (await fetch("/api/assistant/status")).json();
+    const llm=s.sllm||{};
+    $("askmeta").textContent = llm.reachable
+      ? ("sLLM 연결됨 · "+(llm.model||"")+" · harness 활성")
+      : ("sLLM 미연결 → 규칙 폴백 · RAG/도구는 동작");
+  }catch(e){ $("askmeta").textContent="어시스턴트 상태 확인 실패"; }
+}
+async function askAssistant(){
+  const q=($("askq").value||"").trim();
+  if(!q) return;
+  $("askbtn").disabled=true;
+  $("asklog").textContent += "\n\n나: "+q+"\n…생각 중";
+  $("asklog").scrollTop=$("asklog").scrollHeight;
+  try{
+    const r=await (await fetch("/api/assistant/chat",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({question:q})
+    })).json();
+    const ans=(r.answer||r.error||"(응답 없음)");
+    const meta=[r.backend||"?", "steps "+(r.steps_used||0)].join(" · ");
+    $("asklog").textContent += "\n어시스턴트 ("+meta+"):\n"+ans;
+    if(r.rag && r.rag.length){
+      $("asklog").textContent += "\n[RAG] "+r.rag.map(x=>x.source).join(", ");
+    }
+    $("askq").value="";
+  }catch(e){
+    $("asklog").textContent += "\n오류: 요청 실패";
+  }
+  $("asklog").scrollTop=$("asklog").scrollHeight;
+  $("askbtn").disabled=false;
+}
+$("askbtn").onclick=askAssistant;
+$("askq").addEventListener("keydown",e=>{ if(e.key==="Enter") askAssistant(); });
 setInterval(pollEngine,5000); pollEngine();
 setInterval(pollMed,15000); pollMed();
+pollAssistant(); setInterval(pollAssistant,30000);
 
 const es=new EventSource("/api/stream");
 es.onopen=()=>{$("conntxt").textContent="실시간 연결됨 · 기기 정상";$("conn").classList.add("on");};
@@ -283,4 +347,6 @@ es.onmessage=e=>{
     showTaken(d);
   }
 };
-</script></body></html>
+</script>
+<script src="/static/nav.js"></script>
+</body></html>

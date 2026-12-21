@@ -34,7 +34,16 @@ python prepare_aihub.py --series 1 --multi-class
 
 출력: `data/yolo/images/{train,val}`, `data/yolo/labels/{train,val}`, `data/yolo/pill.yaml`
 
-## 3. 학습
+## 2b. 공개 알약 + AI Hub 병합 (권장)
+
+```powershell
+python prepare_open_pills.py
+python train_yolo.py --data data/yolo_combined/pill.yaml --model ../models/pill_yolov8n.pt --epochs 40 --device cpu --batch 4 --name pill_combined_v1 --export-best
+```
+
+- Ultralytics medical-pills (115장) + 기존 AI Hub YOLO 변환분 병합
+- 결과는 `models/pill_yolov8n.pt` 로보내 `medication_objects.py`가 자동 로드
+
 
 ```powershell
 python train_yolo.py --epochs 50 --model yolov8n.pt --batch 16
